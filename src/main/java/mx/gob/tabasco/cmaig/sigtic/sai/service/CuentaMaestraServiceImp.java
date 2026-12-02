@@ -73,6 +73,8 @@ public class CuentaMaestraServiceImp implements CuentaMaestraService {
         switch (cveEstatus) {
             case "VIG":
                 return "Vigente";
+            case "HIS":
+                return "Histórico";
             case "NOV":
                 return "No Vigente";
             default:
@@ -101,11 +103,14 @@ public class CuentaMaestraServiceImp implements CuentaMaestraService {
         List<String> listaEstatus = new ArrayList<>();
         if (Boolean.TRUE.equals(filtro.getIsVigente()))
             listaEstatus.add("VIG");
-        if (Boolean.TRUE.equals(filtro.getIsHistorico()))
+        if (Boolean.TRUE.equals(filtro.getIsHistorico())) {
+            listaEstatus.add("HIS");
             listaEstatus.add("NOV");
+        }
 
         if (listaEstatus.isEmpty()) {
             listaEstatus.add("VIG");
+            listaEstatus.add("HIS");
             listaEstatus.add("NOV");
         }
         return listaEstatus;

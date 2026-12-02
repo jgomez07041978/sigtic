@@ -1,0 +1,348 @@
+package mx.gob.tabasco.cmaig.sigtic.sai.service;
+
+import mx.gob.tabasco.cmaig.sigtic.sai.repository.CuentaMaestraResumenRepository;
+import mx.gob.tabasco.cmaig.sigtic.sac.service.EntePublicoService;
+import mx.gob.tabasco.cmaig.sigtic.sai.model.CatCuentaMaestra;
+import mx.gob.tabasco.cmaig.sigtic.sai.model.CuentaMaestraFiltro;
+import mx.gob.tabasco.cmaig.sigtic.sai.model.CuentaMaestraResumen;
+import mx.gob.tabasco.cmaig.sigtic.sai.model.EntePublico;
+import mx.gob.tabasco.cmaig.sigtic.sai.model.GuardarCuentaMaestraRequest;
+import mx.gob.tabasco.cmaig.sigtic.sai.model.UbicacionUnidadAdmin;
+import mx.gob.tabasco.cmaig.sigtic.sai.model.UnidadAdministrativa;
+import mx.gob.tabasco.cmaig.sigtic.sai.repository.CatCuentaMaestraRepository;
+import mx.gob.tabasco.cmaig.sigtic.sai.repository.EntePublicoRepository;
+import mx.gob.tabasco.cmaig.sigtic.sai.repository.UbicacionUnidadAdminSaiRepository;
+import mx.gob.tabasco.cmaig.sigtic.sai.repository.UnidadAdministrativaRepository;
+import mx.gob.tabasco.cmaig.sigtic.sas.security.UserDetailsSesion;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Service;
+
+import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+/**
+ * Lógica de la pantalla "Cuenta Maestra" (alta y edición del catálogo CAT_CUENTAS_MAESTRAS).
+ * Los errores se lanzan como NoSuchElementException, igual que en CuentaMaestraServiceImp,
+ * para que el mensaje llegue a la pantalla por el mismo camino.
+ */
+@Service
+public class CuentaMaestraCatalogoServiceImp implements CuentaMaestraCatalogoService {
+
+    private static final Pattern PATRON_NUM_CUENTA = Pattern.compile("^[A-Za-z0-9._-]+$");
+    private static final Pattern PATRON_RFC = Pattern.compile("^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$");
+
+    @Autowired
+    private CatCuentaMaestraRepository catCuentaMaestraRepository;
+
+    @Autowired
+    private EntePublicoService entePublicoService;
+
+    @Autowired
+    @Qualifier("entePublicoRepositorySai")
+    private EntePublicoRepository entePublicoRepositorySai;
+
+    @Autowired
+    @Qualifier("unidadAdministrativaRepositorySai")
+    private UnidadAdministrativaRepository unidadAdministrativaRepository;
+
+    @Autowired
+    private UbicacionUnidadAdminSaiRepository ubicacionUnidadAdminSaiRepository;
+
+    @Autowired
+    private CuentaMaestraResumenRepository resumenRepository;
+
+    private UserDetailsSesion usuarioActual() {
+        return (UserDetailsSesion) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+    }
+
+    /** Ids de los entes que el usuario puede ver. Null significa "todos" (administrador). */
+    private List<Long> entesPermitidos(UserDetailsSesion authUser) {
+        if (authUser.isAdministradorSigtic())
+            return null;
+        return entePublicoService.getEntesPublicos(authUser.getUsername()).stream()
+                .map(mx.gob.tabasco.cmaig.sigtic.sac.model.EntePublico::getIdEntePublico)
+                .collect(Collectors.toList());
+    }
+
+    private List<String> resolverListaEstatus(CuentaMaestraFiltro filtro) {
+        List<String> lista = new ArrayList<>();
+        if (Boolean.TRUE.equals(filtro.getIsVigente()))
+            lista.add("VIG");
+        if (Boolean.TRUE.equals(filtro.getIsHistorico())) {
+            lista.add("HIS");
+            lista.add("NOV");
+        }
+        if (lista.isEmpty()) {
+            lista.add("VIG");
+            lista.add("HIS");
+            lista.add("NOV");
+        }
+        return lista;
+    }
+
+    @Override
+    public List<CatCuentaMaestra> listar(CuentaMaestraFiltro filtro) {
+        if (filtro == null)
+            throw new NoSuchElementException("No se recibieron los filtros");
+        List<String> estatus = resolverListaEstatus(filtro);
+        List<Long> permitidos = entesPermitidos(usuarioActual());
+        Long idEnte = filtro.getIdEntePublico();
+        if (permitidos == null) {
+            if (idEnte == null)
+                return catCuentaMaestraRepository.buscarPorEstatus(estatus);
+            return catCuentaMaestraRepository.buscarPorEntesYEstatus(
+                    Collections.singletonList(idEnte), estatus);
+        }
+        if (permitidos.isEmpty())
+            return new ArrayList<>();
+        if (idEnte != null) {
+            if (!permitidos.contains(idEnte))
+                throw new NoSuchElementException("No tiene permiso para consultar esa Dependencia");
+            return catCuentaMaestraRepository.buscarPorEntesYEstatus(
+                    Collections.singletonList(idEnte), estatus);
+        }
+        return catCuentaMaestraRepository.buscarPorEntesYEstatus(permitidos, estatus);
+    }
+
+    @Override
+    public List<CuentaMaestraResumen> resumirPorDependencia(Long idEntePublico) {
+        List<Long> permitidos = entesPermitidos(usuarioActual());
+        List<CuentaMaestraResumen> resultado = new ArrayList<>();
+
+        if (permitidos != null && permitidos.isEmpty())
+            return resultado;
+
+        for (Object[] fila : resumenRepository.contarPorDependencia()) {
+            Long id = fila[0] == null ? null : ((Number) fila[0]).longValue();
+            if (permitidos != null && (id == null || !permitidos.contains(id)))
+                continue;
+            if (idEntePublico != null && !idEntePublico.equals(id))
+                continue;
+
+            CuentaMaestraResumen resumen = new CuentaMaestraResumen();
+            resumen.setIdDependencia(id);
+            resumen.setDependencia(fila[1] == null ? null : fila[1].toString());
+            resumen.setCuentasVigentes(((Number) fila[2]).longValue());
+            resumen.setCuentasHistoricas(((Number) fila[3]).longValue());
+            resumen.setLineasVigentes(((Number) fila[4]).longValue());
+            resumen.setLineasHistoricas(((Number) fila[5]).longValue());
+            resumen.setClaveEnte(fila[6] == null ? null : fila[6].toString());
+            resumen.setNombreAbreviadoEnte(fila[7] == null ? null : fila[7].toString());
+            // serviciosEspeciales queda en null: todavía no se cuenta
+            resultado.add(resumen);
+        }
+
+        List<Long> ids = resultado.stream()
+                .map(CuentaMaestraResumen::getIdDependencia)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+
+        Map<Long, Object[]> clasificaciones = new LinkedHashMap<>();
+        // Oracle limita a mil valores cada cláusula IN.
+        for (int inicio = 0; inicio < ids.size(); inicio += 1000) {
+            for (Object[] clasificacion : resumenRepository.consultarClasificacion(
+                    ids.subList(inicio, Math.min(inicio + 1000, ids.size())))) {
+                clasificaciones.put(((Number) clasificacion[0]).longValue(), clasificacion);
+            }
+        }
+
+        for (CuentaMaestraResumen resumen : resultado) {
+            Object[] clasificacion = clasificaciones.get(resumen.getIdDependencia());
+            if (clasificacion != null) {
+                resumen.setGrupoEnte(clasificacion[1] == null ? null : clasificacion[1].toString());
+                resumen.setTipoEnte(clasificacion[2] == null ? null : clasificacion[2].toString());
+            }
+        }
+
+        return resultado;
+    }
+
+    private void validarAcceso(CatCuentaMaestra cuenta, List<Long> permitidos) {
+        if (permitidos != null && (cuenta.getEntePublico() == null
+                || !permitidos.contains(cuenta.getEntePublico().getIdEntePublico())))
+            throw new NoSuchElementException("No tiene permiso para acceder a esa cuenta maestra");
+    }
+
+    @Override
+    public CatCuentaMaestra obtener(String numCuentaMaestra) {
+        String numero = limpiar(numCuentaMaestra);
+        if (numero == null)
+            throw new NoSuchElementException("No se indicó el número de cuenta maestra");
+        CatCuentaMaestra cuenta = catCuentaMaestraRepository.findById(numero)
+                .orElseThrow(() -> new NoSuchElementException("La cuenta maestra no existe"));
+        validarAcceso(cuenta, entesPermitidos(usuarioActual()));
+        return cuenta;
+    }
+
+    private String limpiar(String texto) {
+        if (texto == null)
+            return null;
+        String t = texto.trim();
+        return t.isEmpty() ? null : t;
+    }
+
+    private void validarLargo(String valor, int max, String campo) {
+        if (valor != null && valor.length() > max)
+            throw new NoSuchElementException("El campo " + campo + " admite máximo " + max + " caracteres");
+    }
+
+    @Override
+    public CatCuentaMaestra guardar(GuardarCuentaMaestraRequest request) {
+
+        UserDetailsSesion authUser = usuarioActual();
+
+        if (request == null || request.getCuentaMaestra() == null)
+            throw new NoSuchElementException("No se recibieron los datos de la cuenta maestra");
+
+        CatCuentaMaestra datos = request.getCuentaMaestra();
+        String opcion = limpiar(request.getOpcion());
+        if (!"Nuevo".equalsIgnoreCase(opcion) && !"Editar".equalsIgnoreCase(opcion))
+            throw new NoSuchElementException("La opción debe ser Nuevo o Editar");
+        boolean esNuevo = "Nuevo".equalsIgnoreCase(opcion);
+
+        // ---- Limpieza de espacios ----
+        String numCuenta = limpiar(datos.getNumCuentaMaestra());
+        String cveCliente = limpiar(datos.getCveClienteCuentaMaestra());
+        String nombreCliente = limpiar(datos.getNombreClienteCuentaMaestra());
+        String atencion = limpiar(datos.getAtencionClienteCuentaMaestra());
+        String area = limpiar(datos.getAreaClienteCuentaMaestra());
+        String domicilio = limpiar(datos.getDomicilioClienteCuentaMaestra());
+        String rfc = limpiar(datos.getRfcClienteCuentaMaestra());
+        String cuentaPrincipal = limpiar(datos.getCuentaMaestraPrincipal());
+        String descripcion = limpiar(datos.getDescCuentaMaestra());
+        String esPrincipal = limpiar(datos.getEsCuentaMaestraPrincipal());
+        String estatus = limpiar(datos.getCveEstatus());
+        String curp = limpiar(datos.getCurpResponsableCuentaMaestra());
+
+        if (curp == null)
+            throw new NoSuchElementException(
+                    "Debe seleccionar a la persona cliente");
+
+        curp = curp.toUpperCase(Locale.ROOT);
+
+        if (!curp.matches("[A-Z0-9]{18}"))
+            throw new NoSuchElementException(
+                    "La CURP debe contener 18 letras y números");
+
+        if (rfc != null)
+            rfc = rfc.toUpperCase(Locale.ROOT);
+
+        // ---- Obligatorios ----
+        if (numCuenta == null)
+            throw new NoSuchElementException("El campo Número de cuenta maestra es obligatorio");
+        if (nombreCliente == null)
+            throw new NoSuchElementException("El campo Nombre del cliente es obligatorio");
+        if (datos.getEntePublico() == null || datos.getEntePublico().getIdEntePublico() == null)
+            throw new NoSuchElementException("El campo Dependencia es obligatorio");
+        if (datos.getUnidadAdministrativa() == null || datos.getUnidadAdministrativa().getIdUnidadAdministrativa() == null)
+            throw new NoSuchElementException("El campo Unidad Administrativa es obligatorio");
+
+        // ---- Largos (los mismos límites de las columnas de la tabla) ----
+        validarLargo(numCuenta, 30, "Número de cuenta maestra");
+        validarLargo(cveCliente, 30, "Clave del cliente");
+        validarLargo(nombreCliente, 100, "Nombre del cliente");
+        validarLargo(atencion, 100, "Atención");
+        validarLargo(area, 100, "Área");
+        validarLargo(domicilio, 100, "Domicilio");
+        validarLargo(rfc, 13, "RFC");
+        validarLargo(cuentaPrincipal, 10, "Cuenta principal");
+        validarLargo(descripcion, 4000, "Descripción");
+
+        // ---- Formatos ----
+        if (!PATRON_NUM_CUENTA.matcher(numCuenta).matches())
+            throw new NoSuchElementException("El Número de cuenta maestra solo admite letras, números, punto, guion y guion bajo");
+        if (rfc != null && !PATRON_RFC.matcher(rfc).matches())
+            throw new NoSuchElementException("El RFC del cliente no tiene un formato válido");
+
+        // ---- Es principal (obligatorio): S = Sí; X = No ----
+        if (esPrincipal == null)
+            throw new NoSuchElementException("El campo Cuenta maestra principal es obligatorio: indique Sí o No");
+        esPrincipal = esPrincipal.toUpperCase(Locale.ROOT);
+        if (!"S".equals(esPrincipal) && !"X".equals(esPrincipal))
+            throw new NoSuchElementException("El valor de Cuenta maestra principal no es válido");
+
+        // ---- Estatus ----
+        if (estatus == null)
+            estatus = "VIG";
+        if (!"VIG".equals(estatus) && !"HIS".equals(estatus) && !"NOV".equals(estatus))
+            throw new NoSuchElementException("El Estatus no es válido");
+
+        // ---- Existencia de lo relacionado ----
+        EntePublico entePublico = entePublicoRepositorySai
+                .findById(datos.getEntePublico().getIdEntePublico())
+                .orElseThrow(() -> new NoSuchElementException("El Ente Público no existe"));
+
+        List<Long> permitidos = entesPermitidos(authUser);
+        if (permitidos != null && !permitidos.contains(entePublico.getIdEntePublico()))
+            throw new NoSuchElementException("No tiene permiso para registrar cuentas de esa Dependencia");
+
+        UnidadAdministrativa unidad = unidadAdministrativaRepository
+                .findById(datos.getUnidadAdministrativa().getIdUnidadAdministrativa())
+                .orElseThrow(() -> new NoSuchElementException("La Unidad Administrativa no existe"));
+
+        if (!Objects.equals(unidad.getIdEntePublico(), entePublico.getIdEntePublico()))
+            throw new NoSuchElementException("La Unidad Administrativa no pertenece a la Dependencia seleccionada");
+
+        UbicacionUnidadAdmin ubicacion = null;
+        if (datos.getUbicacionUnidadAdmin() != null && datos.getUbicacionUnidadAdmin().getIdUbicacionAdmtva() != null) {
+            ubicacion = ubicacionUnidadAdminSaiRepository
+                    .findById(datos.getUbicacionUnidadAdmin().getIdUbicacionAdmtva())
+                    .orElseThrow(() -> new NoSuchElementException("La Ubicación no existe"));
+        }
+
+        // ---- Alta o edición ----
+        CatCuentaMaestra registro;
+        if (esNuevo) {
+            if (catCuentaMaestraRepository.findById(numCuenta).isPresent())
+                throw new NoSuchElementException("Ya existe una cuenta maestra con el número " + numCuenta);
+
+            registro = new CatCuentaMaestra();
+            registro.setNumCuentaMaestra(numCuenta);
+            registro.setFechaRegistro(new Timestamp(new Date().getTime()));
+        } else {
+            String original = limpiar(request.getNumCuentaMaestraOriginal());
+            if (original == null)
+                throw new NoSuchElementException("No se indicó la cuenta maestra a editar");
+            // El número es la llave y otras tablas dependen de él: no se puede cambiar al editar
+            if (!original.equals(numCuenta))
+                throw new NoSuchElementException("El Número de cuenta maestra no se puede modificar");
+
+            registro = catCuentaMaestraRepository.findById(original)
+                    .orElseThrow(() -> new NoSuchElementException("La cuenta maestra no existe"));
+            validarAcceso(registro, permitidos);
+        }
+
+        registro.setCveClienteCuentaMaestra(cveCliente);
+        registro.setNombreClienteCuentaMaestra(nombreCliente);
+        registro.setAtencionClienteCuentaMaestra(atencion);
+        registro.setAreaClienteCuentaMaestra(area);
+        registro.setDomicilioClienteCuentaMaestra(domicilio);
+        registro.setRfcClienteCuentaMaestra(rfc);
+        registro.setCurpResponsableCuentaMaestra(curp);
+        registro.setCuentaMaestraPrincipal(cuentaPrincipal);
+        registro.setEsCuentaMaestraPrincipal(esPrincipal);
+        registro.setEntePublico(entePublico);
+        registro.setUnidadAdministrativa(unidad);
+        registro.setUbicacionUnidadAdmin(ubicacion);
+        registro.setDescCuentaMaestra(descripcion);
+        registro.setCveEstatus(estatus);
+
+        registro.setCveUsuarioMtto(authUser.getUsername());
+        registro.setNombreAplicacion("SIGTIC");
+        registro.setFechaUltimoCambio(new Timestamp(new Date().getTime()));
+
+        return catCuentaMaestraRepository.save(registro);
+    }
+}

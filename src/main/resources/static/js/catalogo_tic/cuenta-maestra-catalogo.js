@@ -1,0 +1,916 @@
+// Los nombres llevan el sufijo CtaMaestra / CtaMaestraCat para no chocar con
+// cuenta-maestra.js (los numeros telefonicos)
+const headersCtaMaestraCat = {
+    "Accept": "application/json",
+    "X-CSRF-Token": $('input[name="_csrf"]').val(),
+    "Content-type": "application/json; charset=UTF-8"
+};
+
+const baseCtaMaestraCat = '/api/catalogo/tic/catCuentaMaestra';
+
+let tablaCtaMaestraCat = null;
+let actualizarListadoCtaMaestra = true;
+
+$(document).ready(function () {
+    $('#idEntePublicoCtaMaestra').select2({
+        width: '100%',
+        theme: 'bootstrap-5',
+        dropdownParent: $('#dlgModalFormCtaMaestra'),
+        minimumResultsForSearch: 0,
+        language: {
+            noResults: function () {
+                return 'No se encontraron dependencias';
+            }
+        }
+    });
+    jQuery.validator.addMethod("rfcMx", function (value) {
+        const v = (value || '').trim().toUpperCase();
+        if (v === '') return true;
+        return /^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/.test(v);
+    }, "RFC no válido (12 o 13 caracteres, por ejemplo ABC850101AB1)");
+
+    jQuery.validator.addMethod("cuentaFormato", function (value) {
+        const v = (value || '').trim();
+        if (v === '') return true;
+        return /^[A-Za-z0-9._-]+$/.test(v);
+    }, "Solo letras, números, punto, guion y guion bajo");
+
+    const dependenciasListas = inicializarDependenciasCuentaMaestra();
+    cargarResumenCuentaMaestra();
+
+    const resumen = $('#resumenCuentaMaestra');
+    const listado = $('#vistaListadoCtaMaestra');
+    const botonResumen = $('#btnVistaResumenCtaMaestra');
+    const botonListado = $('#btnVistaListadoCtaMaestra');
+
+    botonResumen.add(botonListado).on('click', async function () {
+        const mostrarListado = this.id === 'btnVistaListadoCtaMaestra';
+        resumen.prop('hidden', mostrarListado);
+        listado.prop('hidden', !mostrarListado);
+
+        const activo = mostrarListado ? botonListado : botonResumen;
+        const inactivo = mostrarListado ? botonResumen : botonListado;
+        activo.attr('aria-current', 'true').parent().addClass('active');
+        inactivo.removeAttr('aria-current').parent().removeClass('active');
+
+        if (mostrarListado) {
+            await dependenciasListas;
+            if (listado.prop('hidden')) return;
+            if (actualizarListadoCtaMaestra) obtieneCuentasMaestrasCat();
+            else tablaCtaMaestraCat.columns.adjust();
+        }
+    });
+
+    $('#idEntePublicoBuscarCtaMaestra, #idVigenteCtaMaestra, #idHistoricoCtaMaestra').on('change', function () {
+        obtieneCuentasMaestrasCat();
+    });
+
+    $('#idBtnBuscarCtaMaestra').click(function () {
+        obtieneCuentasMaestrasCat();
+    });
+
+    // Nueva cuenta "Boton"
+    $('#idNuevaCtaMaestra').click(async function () {
+        limpiarFormularioCtaMaestraCat();
+        $('#nombreClienteCtaMaestra').val('GOBIERNO DEL ESTADO DE TABASCO');
+        $('#rfcClienteCtaMaestra').val('GET710101FW1');
+        $('#titleFormCtaMaestra').text('Nueva cuenta maestra');
+        $('#numCuentaMaestraCtaMaestra').prop('readonly', false);
+        $('#dlgModalFormCtaMaestra').modal('show');
+
+        await fillSelectGet('/api/entePublico/usuario', '#idEntePublicoCtaMaestra', 'idEntePublico', 'nombreEntePublico', null, null);
+
+        // Si el usuario tiene una dependencia asignada, se deja seleccionada
+        const idEnteAsignado = $('#idEntePublicoAsignadoCtaMaestra').val();
+        if (idEnteAsignado && $('#idEntePublicoCtaMaestra option[value="' + idEnteAsignado + '"]').length) {
+            $('#idEntePublicoCtaMaestra').val(idEnteAsignado).trigger('change');
+        }
+    });
+
+    // ---------- Dependencia -> Unidad administrativa (árbol) y Domicilio ----------
+    $('#idEntePublicoCtaMaestra').on('change', function () {
+        const idEnte = $(this).val();
+
+        $('#idUnidadAdministrativaCtaMaestra').val('');
+        $('#descUnidadAdministrativaCtaMaestra').val('').removeClass('is-valid is-invalid');
+        reiniciarDomicilioUbicacionCtaMaestra();
+
+        if (idEnte !== '' && idEnte !== null) {
+            obtienearbolPorInstitucion(function (data) {
+                $('#idUnidadAdministrativaCtaMaestra').val(data.id);
+                $('#descUnidadAdministrativaCtaMaestra').val(data.text);
+                limpiarBuscarArbol();
+                $('#modal_arbol_unidad').modal('hide');
+                $('#descUnidadAdministrativaCtaMaestra').removeClass('is-valid is-invalid');
+            }, idEnte);
+
+            fillSelectGet('/api/catalogo/domicilioentePublico/all', '#idDomicilioEnteCtaMaestra', 'idDomicilio', 'nombreDomicilio', idEnte, null);
+        }
+    });
+
+    $('#idBtnUnidadAdminCtaMaestra').click(function () {
+        if (!$('#idEntePublicoCtaMaestra').val()) {
+            Toast.fire({icon: "warning", title: "Seleccione una Dependencia primero"});
+            return;
+        }
+        $('#modal_arbol_unidad').modal('show');
+    });
+
+    // Domicilio
+    $('#idDomicilioEnteCtaMaestra').on('change', function () {
+        const idDomicilio = $(this).val();
+        $('#idUbicacionCtaMaestra').empty().append($('<option></option>').attr('value', '').text('Seleccione'));
+        if (idDomicilio !== '' && idDomicilio !== null) {
+            fillSelectGet('/api/catalogo/ubicacionUnidadAministrativa/all', '#idUbicacionCtaMaestra', 'idUbicacionAdaministrativa', 'nombreUbicacion', idDomicilio, null);
+        }
+    });
+
+    // Detalles del formulario
+    // RFC
+    $('#rfcClienteCtaMaestra').on('input', function () {
+        const pos = this.selectionStart;
+        this.value = this.value.toUpperCase();
+        this.setSelectionRange(pos, pos);
+    });
+
+    $('#descCuentaMaestraCtaMaestra').on('input', function () {
+        $('#contDescCtaMaestra').text($(this).val().length);
+    });
+
+    jQuery.validator.addMethod("curpResponsableFormato", function (value) {
+        return /^[A-Z0-9]{18}$/.test((value || '').trim());
+    }, "Seleccione una persona con CURP de 18 letras y números");
+
+    // Validacion
+    $('#idFormCtaMaestra').validate({
+        ignore: "",
+        rules: {
+            curpResponsableCtaMaestra: {required: true, curpResponsableFormato: true},
+            numCuentaMaestraCtaMaestra: {required: true, maxlength: 30, cuentaFormato: true},
+            cveClienteCtaMaestra: {maxlength: 30},
+            nombreClienteCtaMaestra: {required: true, maxlength: 100},
+            rfcClienteCtaMaestra: {maxlength: 13, rfcMx: true},
+            atencionClienteCtaMaestra: {maxlength: 100},
+            areaClienteCtaMaestra: {maxlength: 100},
+            domicilioClienteCtaMaestra: {maxlength: 100},
+            esPrincipalCtaMaestra: {required: true},
+            cuentaPrincipalCtaMaestra: {maxlength: 10},
+            idEntePublicoCtaMaestra: {required: true},
+            descUnidadAdministrativaCtaMaestra: {required: true},
+            descCuentaMaestraCtaMaestra: {maxlength: 4000}
+        },
+        messages: {
+            curpResponsableCtaMaestra: {required: "Seleccione a la persona mediante Buscar responsable"},
+            numCuentaMaestraCtaMaestra: {
+                required: "Campo requerido",
+                maxlength: $.validator.format("Máximo {0} caracteres")
+            },
+            cveClienteCtaMaestra: {maxlength: $.validator.format("Máximo {0} caracteres")},
+            nombreClienteCtaMaestra: {
+                required: "Campo requerido",
+                maxlength: $.validator.format("Máximo {0} caracteres")
+            },
+            rfcClienteCtaMaestra: {maxlength: $.validator.format("Máximo {0} caracteres")},
+            atencionClienteCtaMaestra: {maxlength: $.validator.format("Máximo {0} caracteres")},
+            areaClienteCtaMaestra: {maxlength: $.validator.format("Máximo {0} caracteres")},
+            domicilioClienteCtaMaestra: {maxlength: $.validator.format("Máximo {0} caracteres")},
+            esPrincipalCtaMaestra: "Seleccione Sí o No",
+            cuentaPrincipalCtaMaestra: {maxlength: $.validator.format("Máximo {0} caracteres")},
+            idEntePublicoCtaMaestra: "Campo requerido",
+            descUnidadAdministrativaCtaMaestra: "Campo requerido",
+            descCuentaMaestraCtaMaestra: {maxlength: $.validator.format("Máximo {0} caracteres")}
+        },
+        errorElement: "span",
+        errorPlacement: function (error, element) {
+            error.addClass("invalid-feedback");
+            element.closest('.form-floating, .input-group').append(error);
+        },
+        highlight: function (element) {
+            $(element).addClass("is-invalid").removeClass("is-valid");
+        },
+        unhighlight: function (element) {
+            $(element).addClass("is-valid").removeClass("is-invalid");
+        },
+        submitHandler: function (form, e) {
+            e.preventDefault();
+        }
+    });
+
+    $('#idFormCtaMaestra').submit(function (e) {
+        e.preventDefault();
+        if ($('#idFormCtaMaestra').valid()) {
+            guardarCuentaMaestraCat();
+        }
+    });
+
+    $('#idBtnBuscarPersonaCtaMaestra').on('click', function () {
+        limpiarBusquedaPersonaCuenta();
+        // Alternar modales evita acumular fondos y conserva el formulario capturado.
+        $('#dlgModalFormCtaMaestra').one('hidden.bs.modal', function () {
+            $('#dlgBuscarPersonaCtaMaestra').modal('show');
+        }).modal('hide');
+    });
+    $('#dlgBuscarPersonaCtaMaestra').on('hidden.bs.modal', function () {
+        versionBusquedaPersonaCuenta++;
+        if (peticionBusquedaPersonaCuenta) peticionBusquedaPersonaCuenta.abort();
+        peticionBusquedaPersonaCuenta = null;
+        $('#dlgModalFormCtaMaestra').modal('show');
+    });
+    $('#btnLimpiarBusquedaPersonaCtaMaestra').on('click', limpiarBusquedaPersonaCuenta);
+    $('#formBuscarPersonaCtaMaestra').on('submit', function (e) {
+        e.preventDefault();
+        buscarPersonasParaCuenta();
+    });
+});
+
+// Tabla
+async function inicializarDependenciasCuentaMaestra() {
+    await fillSelectGet('/api/entePublico/usuario', '#idEntePublicoBuscarCtaMaestra', 'idEntePublico', 'nombreEntePublico', null, null);
+
+    $('#idEntePublicoBuscarCtaMaestra').select2({
+        width: '100%',
+        theme: 'bootstrap-5',
+        minimumResultsForSearch: 0,
+        language: {
+            noResults: function () {
+                return 'No se encontraron dependencias';
+            }
+        }
+    });
+
+    const idEnteAsignado = $('#idEntePublicoAsignadoCtaMaestra').val();
+    if (idEnteAsignado) {
+        $('#idEntePublicoBuscarCtaMaestra')
+            .val(idEnteAsignado)
+            .trigger('change.select2');
+    }
+}
+
+function obtieneCuentasMaestrasCat() {
+    if (!document.getElementById('tablaCtaMaestra')) return;
+    if (document.getElementById('vistaListadoCtaMaestra').hidden) {
+        actualizarListadoCtaMaestra = true;
+        return;
+    }
+    actualizarListadoCtaMaestra = false;
+
+    const filtro = {
+        idEntePublico: $('#idEntePublicoBuscarCtaMaestra').val() || null,
+        isVigente: $('#idVigenteCtaMaestra').is(':checked'),
+        isHistorico: $('#idHistoricoCtaMaestra').is(':checked')
+    };
+
+    const estadoTabla = $('#estadoTablaCtaMaestra').empty();
+    onLoading(null);
+
+    tablaCtaMaestraCat = new DataTable('#tablaCtaMaestra', {
+        sPaginationType: "full_numbers",
+        bDestroy: true,
+        autoWidth: false,
+        ordering: true,
+        ajax: {
+            url: contexto + baseCtaMaestraCat + '/tabla',
+            type: 'POST',
+            dataType: 'json',
+            contentType: "application/json; charset=utf-8",
+            data: function () {
+                return JSON.stringify(filtro);
+            },
+            beforeSend: function (xhr) {
+                xhr.setRequestHeader('X-CSRF-Token', $('input[name="_csrf"]').val());
+            },
+            dataSrc: function (json) {
+                return json.aaData;
+            },
+            error: function (xhr) {
+                estadoTabla.text('No se pudo cargar el listado de cuentas maestras (' +
+                    (xhr.status ? 'HTTP ' + xhr.status : 'error de conexión') + ').');
+                $('#tablaCtaMaestra').trigger('processing.dt', [null, false]);
+            },
+            complete: function () {
+                offLoading(null);
+            }
+        },
+        bProcessing: true,
+        bServerSide: false,
+        language: {
+            "url": contexto + '/include/datatables/spanish.json'
+        },
+        columnDefs: [
+            {targets: 7, orderable: false, className: "text-center"}
+        ],
+        lengthChange: true,
+        select: false
+    });
+}
+
+
+// Formulario
+function reiniciarDomicilioUbicacionCtaMaestra() {
+    $('#idDomicilioEnteCtaMaestra').empty()
+        .append($('<option></option>').attr('value', '').text('Seleccione'));
+    $('#idUbicacionCtaMaestra').empty()
+        .append($('<option></option>').attr('value', '').text('Seleccione un Domicilio primero'));
+}
+
+function limpiarFormularioCtaMaestraCat() {
+    const validator = $('#idFormCtaMaestra').data('validator');
+    if (validator) {
+        validator.resetForm();
+        validator.hideErrors();
+    }
+    $('#idFormCtaMaestra').find('.is-invalid, .is-valid').removeClass('is-invalid is-valid');
+
+    $('#opcionCtaMaestra').val('Nuevo');
+    $('#numCuentaMaestraOriginalCtaMaestra').val('');
+    $('#numCuentaMaestraCtaMaestra').val('');
+    $('#cveClienteCtaMaestra').val('');
+    $('#cveEstatusCtaMaestra').val('VIG');
+    $('#nombreClienteCtaMaestra').val('');
+    $('#rfcClienteCtaMaestra').val('');
+    $('#curpResponsableCtaMaestra').val('');
+    $('#atencionClienteCtaMaestra').val('');
+    $('#areaClienteCtaMaestra').val('');
+    $('#domicilioClienteCtaMaestra').val('');
+    $('#esPrincipalCtaMaestra').val('');
+    $('#cuentaPrincipalCtaMaestra').val('');
+    $('#idEntePublicoCtaMaestra').empty()
+        .append($('<option></option>').attr('value', '').text('Seleccione'));
+    $('#idUnidadAdministrativaCtaMaestra').val('');
+    $('#descUnidadAdministrativaCtaMaestra').val('');
+    $('#idDomicilioEnteCtaMaestra').empty()
+        .append($('<option></option>').attr('value', '').text('Seleccione una Dependencia primero'));
+    $('#idUbicacionCtaMaestra').empty()
+        .append($('<option></option>').attr('value', '').text('Seleccione un Domicilio primero'));
+    $('#descCuentaMaestraCtaMaestra').val('');
+    $('#contDescCtaMaestra').text('0');
+}
+
+
+// Guardar
+function guardarCuentaMaestraCat() {
+    let titleSave = '¿Guardar cuenta maestra?';
+    let msgSave = '¿Estás seguro que deseas guardar los datos de la cuenta maestra?';
+    if ($('#opcionCtaMaestra').val() === 'Editar') {
+        titleSave = '¿Actualizar cuenta maestra?';
+        msgSave = '¿Estás seguro que deseas actualizar los datos de la cuenta maestra?';
+    }
+
+    Swal.fire({
+        title: titleSave,
+        text: msgSave,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#3085d6',
+        cancelButtonColor: '#d33',
+        confirmButtonText: 'Si',
+        cancelButtonText: 'No'
+    }).then(function (result) {
+        if (result.isConfirmed) {
+            guardarCuentaMaestraCatAsync();
+        }
+    });
+}
+
+const guardarCuentaMaestraCatAsync = async () => {
+
+    const valor = (selector) => ($(selector).val() || '').trim();
+
+    const body = {
+        opcion: $('#opcionCtaMaestra').val(),
+        numCuentaMaestraOriginal: $('#numCuentaMaestraOriginalCtaMaestra').val() || null,
+        cuentaMaestra: {
+            numCuentaMaestra: valor('#numCuentaMaestraCtaMaestra'),
+            cveClienteCuentaMaestra: valor('#cveClienteCtaMaestra') || null,
+            nombreClienteCuentaMaestra: valor('#nombreClienteCtaMaestra'),
+            curpResponsableCuentaMaestra: valor('#curpResponsableCtaMaestra').toUpperCase(),
+            atencionClienteCuentaMaestra: valor('#atencionClienteCtaMaestra') || null,
+            areaClienteCuentaMaestra: valor('#areaClienteCtaMaestra') || null,
+            domicilioClienteCuentaMaestra: valor('#domicilioClienteCtaMaestra') || null,
+            rfcClienteCuentaMaestra: valor('#rfcClienteCtaMaestra').toUpperCase() || null,
+            cuentaMaestraPrincipal: valor('#cuentaPrincipalCtaMaestra') || null,
+            esCuentaMaestraPrincipal: $('#esPrincipalCtaMaestra').val(),
+            entePublico: {idEntePublico: $('#idEntePublicoCtaMaestra').val()},
+            unidadAdministrativa: {idUnidadAdministrativa: $('#idUnidadAdministrativaCtaMaestra').val()},
+            ubicacionUnidadAdmin: $('#idUbicacionCtaMaestra').val()
+                ? {idUbicacionAdmtva: $('#idUbicacionCtaMaestra').val()} : null,
+            descCuentaMaestra: valor('#descCuentaMaestraCtaMaestra') || null,
+            cveEstatus: $('#cveEstatusCtaMaestra').val()
+        }
+    };
+
+    const options = {method: "POST", body: JSON.stringify(body), headers: headersCtaMaestraCat};
+
+    try {
+        onLoading("dlgModalFormCtaMaestra");
+        const res = await fetch(contexto + baseCtaMaestraCat + '/guardar', options);
+        const respJSON = await res.json();
+
+        if (res.ok) {
+            Toast.fire({
+                icon: "success",
+                title: $('#opcionCtaMaestra').val() === "Nuevo"
+                    ? "La cuenta maestra se ha guardado"
+                    : "La cuenta maestra se ha actualizado"
+            });
+            obtieneCuentasMaestrasCat();
+            cargarResumenCuentaMaestra();
+            offLoading("dlgModalFormCtaMaestra");
+            $('#dlgModalFormCtaMaestra').modal('hide');
+        } else {
+            Toast.fire({icon: "error", title: respJSON.message});
+            offLoading("dlgModalFormCtaMaestra");
+        }
+    } catch (e) {
+        offLoading("dlgModalFormCtaMaestra");
+        Toast.fire({icon: "error", title: "Error al guardar"});
+    }
+};
+
+
+// Editar (lo llama el botón de la tabla)
+function editarCuentaMaestraCat(numCuentaMaestra) {
+    limpiarFormularioCtaMaestraCat();
+    $('#opcionCtaMaestra').val('Editar');
+    $('#numCuentaMaestraOriginalCtaMaestra').val(numCuentaMaestra);
+    $('#titleFormCtaMaestra').text('Editar cuenta maestra');
+
+    onLoading(null);
+
+    fetch(contexto + baseCtaMaestraCat + '/get/' + encodeURIComponent(numCuentaMaestra),
+        {method: "GET", headers: headersCtaMaestraCat})
+        .then(async res => {
+            const datos = await res.json();
+            if (!res.ok) throw new Error(datos.message || 'No se pudo cargar la cuenta');
+            return datos;
+        })
+        .then(async reg => {
+
+            // El número es la llave: se muestra, pero no se puede cambiar
+            $('#numCuentaMaestraCtaMaestra').val(reg.numCuentaMaestra).prop('readonly', true);
+            $('#cveClienteCtaMaestra').val(reg.cveClienteCuentaMaestra || '');
+            $('#nombreClienteCtaMaestra').val(reg.nombreClienteCuentaMaestra || '');
+            $('#rfcClienteCtaMaestra').val(reg.rfcClienteCuentaMaestra || '');
+            $('#curpResponsableCtaMaestra').val(reg.curpResponsableCuentaMaestra || '');
+            $('#atencionClienteCtaMaestra').val(reg.atencionClienteCuentaMaestra || '');
+            $('#areaClienteCtaMaestra').val(reg.areaClienteCuentaMaestra || '');
+            $('#domicilioClienteCtaMaestra').val(reg.domicilioClienteCuentaMaestra || '');
+            $('#cuentaPrincipalCtaMaestra').val(reg.cuentaMaestraPrincipal || '');
+            // S = Sí; X = No; si viene vacío se deja sin elegir para que el usuario lo indique
+            const principal = reg.esCuentaMaestraPrincipal;
+            $('#esPrincipalCtaMaestra').val(principal === 'S' ? 'S' : (principal === 'X' ? 'X' : ''));
+            $('#cveEstatusCtaMaestra').val(reg.cveEstatus ?? 'VIG');
+            $('#descCuentaMaestraCtaMaestra').val(reg.descCuentaMaestra || '');
+            $('#contDescCtaMaestra').text((reg.descCuentaMaestra || '').length);
+
+            await fillSelectGet('/api/entePublico/usuario', '#idEntePublicoCtaMaestra', 'idEntePublico', 'nombreEntePublico', null, null);
+
+            if (reg.unidadAdministrativa) {
+                $('#idUnidadAdministrativaCtaMaestra').val(reg.unidadAdministrativa.idUnidadAdministrativa);
+                $('#descUnidadAdministrativaCtaMaestra').val(reg.unidadAdministrativa.nombreUnidadAdministrativa);
+            }
+
+            if (reg.entePublico) {
+                const idEnte = reg.entePublico.idEntePublico;
+                $('#idEntePublicoCtaMaestra')
+                    .val(idEnte)
+                    .trigger('change.select2');
+
+                obtienearbolPorInstitucion(function (data) {
+                    $('#idUnidadAdministrativaCtaMaestra').val(data.id);
+                    $('#descUnidadAdministrativaCtaMaestra').val(data.text);
+                    limpiarBuscarArbol();
+                    $('#modal_arbol_unidad').modal('hide');
+                    $('#descUnidadAdministrativaCtaMaestra').removeClass('is-valid is-invalid');
+                }, idEnte);
+
+                await fillSelectGet('/api/catalogo/domicilioentePublico/all', '#idDomicilioEnteCtaMaestra', 'idDomicilio', 'nombreDomicilio', idEnte, null);
+
+                if (reg.ubicacionUnidadAdmin && reg.ubicacionUnidadAdmin.idDomicilioEnte) {
+                    $('#idDomicilioEnteCtaMaestra').val(reg.ubicacionUnidadAdmin.idDomicilioEnte);
+                    await fillSelectGet('/api/catalogo/ubicacionUnidadAministrativa/all', '#idUbicacionCtaMaestra', 'idUbicacionAdaministrativa', 'nombreUbicacion', reg.ubicacionUnidadAdmin.idDomicilioEnte, null);
+                    $('#idUbicacionCtaMaestra').val(reg.ubicacionUnidadAdmin.idUbicacionAdmtva);
+                }
+            }
+
+            offLoading(null);
+            $('#dlgModalFormCtaMaestra').modal('show');
+        })
+        .catch(() => {
+            offLoading(null);
+            Toast.fire({icon: "error", title: "Error al cargar la cuenta maestra"});
+        });
+}
+
+// Buscador al usuario
+let tablaPersonasCuenta = null;
+let peticionBusquedaPersonaCuenta = null;
+let versionBusquedaPersonaCuenta = 0;
+let seleccionPersonaCuentaEnCurso = false;
+const camposBusquedaPersonaCuenta = {
+    rfc: '#personaRfcCtaMaestra', curp: '#personaCurpCtaMaestra',
+    nombre: '#personaNombreCtaMaestra', segundoNombre: '#personaSegundoNombreCtaMaestra',
+    apellidoPaterno: '#personaApellidoPaternoCtaMaestra', apellidoMaterno: '#personaApellidoMaternoCtaMaestra'
+};
+
+function obtenerCurpResponsableCuenta(persona) {
+    const curp = String(persona.curp || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{18}$/.test(curp))
+        throw new Error('La persona no tiene una CURP válida de 18 letras y números');
+    return curp;
+}
+
+function limpiarBusquedaPersonaCuenta() {
+    versionBusquedaPersonaCuenta++;
+    if (peticionBusquedaPersonaCuenta) peticionBusquedaPersonaCuenta.abort();
+    peticionBusquedaPersonaCuenta = null;
+    $('#btnEjecutarBusquedaPersonaCtaMaestra').prop('disabled', false);
+    document.getElementById('formBuscarPersonaCtaMaestra').reset();
+    if (tablaPersonasCuenta) tablaPersonasCuenta.clear().draw();
+    $('#resultadosPersonaCtaMaestra').hide();
+    $('#estadoBusquedaPersonaCtaMaestra').text('Ingrese al menos un criterio de búsqueda.');
+}
+
+
+async function buscarPersonasParaCuenta() {
+    const filtro = {isVigente: true, isHistorico: true, isNoVigente: false};
+    for (const [campo, selector] of Object.entries(camposBusquedaPersonaCuenta)) {
+        let valor = String($(selector).val() || '').trim();
+        if (campo === 'rfc' || campo === 'curp') valor = valor.toUpperCase();
+        $(selector).val(valor);
+        filtro[campo] = valor;
+    }
+    const criterios = Object.keys(camposBusquedaPersonaCuenta).filter(k => filtro[k]);
+    if (!criterios.length) {
+        $('#estadoBusquedaPersonaCtaMaestra').text('Ingrese al menos un criterio de búsqueda.');
+        return;
+    }
+    for (const campo of criterios) {
+        const minimo = (campo === 'rfc' || campo === 'curp') ? 4 : 3;
+        if (filtro[campo].length < minimo) {
+            $('#estadoBusquedaPersonaCtaMaestra').text('Use al menos 4 caracteres para RFC/CURP o 3 para nombres y apellidos.');
+            return;
+        }
+    }
+    if (peticionBusquedaPersonaCuenta) peticionBusquedaPersonaCuenta.abort();
+    const version = ++versionBusquedaPersonaCuenta;
+    peticionBusquedaPersonaCuenta = new AbortController();
+    $('#btnEjecutarBusquedaPersonaCtaMaestra').prop('disabled', true);
+    $('#resultadosPersonaCtaMaestra').hide();
+    $('#estadoBusquedaPersonaCtaMaestra').text('Buscando personas…');
+    try {
+        const respuesta = await fetch(contexto + '/api/catalogoCatUsuario/tablaUsuarioSearch', {
+            method: 'POST', headers: headersCtaMaestraCat,
+            body: JSON.stringify(filtro), signal: peticionBusquedaPersonaCuenta.signal
+        });
+        const datos = await respuesta.json();
+        if (!respuesta.ok) throw new Error(datos.message || 'No se pudo consultar el catálogo de personas');
+        if (version !== versionBusquedaPersonaCuenta) return;
+        const filas = datos.aaData || datos.data;
+        if (!Array.isArray(filas)) throw new Error('La búsqueda no devolvió una tabla de usuarios reconocible');
+        if (!tablaPersonasCuenta) {
+            tablaPersonasCuenta = new DataTable('#tablaPersonasCtaMaestra', {
+                data: filas, ordering: false, autoWidth: false,
+                language: {url: contexto + '/include/datatables/spanish.json'},
+                columnDefs: [
+                    {targets: [0, 1, 2, 3], render: $.fn.dataTable.render.text()},
+                    {targets: 4, orderable: false}
+                ]
+            });
+        } else {
+            tablaPersonasCuenta.clear().rows.add(filas).draw();
+        }
+        $('#resultadosPersonaCtaMaestra').toggle(filas.length > 0);
+        $('#estadoBusquedaPersonaCtaMaestra').text(filas.length
+            ? 'Seleccione una persona en la columna Acción.' : 'No se encontraron personas con esos datos.');
+        if (filas.length) tablaPersonasCuenta.columns.adjust();
+    } catch (error) {
+        if (version === versionBusquedaPersonaCuenta && error.name !== 'AbortError')
+            $('#estadoBusquedaPersonaCtaMaestra').text(error.message || 'Error al buscar personas');
+    } finally {
+        if (version === versionBusquedaPersonaCuenta) {
+            peticionBusquedaPersonaCuenta = null;
+            $('#btnEjecutarBusquedaPersonaCtaMaestra').prop('disabled', false);
+        }
+    }
+}
+
+async function seleccionarUsuario(idUsuario) {
+    if (seleccionPersonaCuentaEnCurso || !$('#dlgBuscarPersonaCtaMaestra').hasClass('show')) return;
+    seleccionPersonaCuentaEnCurso = true;
+    const version = versionBusquedaPersonaCuenta;
+    $('#estadoBusquedaPersonaCtaMaestra').text('Cargando persona seleccionada…');
+    try {
+        const respuesta = await fetch(contexto + '/api/catalogoCatUsuario/getUsuario/' + encodeURIComponent(idUsuario), {
+            method: 'GET', headers: headersCtaMaestraCat
+        });
+        const persona = await respuesta.json();
+        if (!respuesta.ok) throw new Error(persona.message || 'No se pudo cargar la persona');
+        if (version !== versionBusquedaPersonaCuenta || !$('#dlgBuscarPersonaCtaMaestra').hasClass('show')) return;
+        const curp = obtenerCurpResponsableCuenta(persona);
+        $('#curpResponsableCtaMaestra').val(curp);
+        const validator = $('#idFormCtaMaestra').data('validator');
+        if (validator) validator.element('#curpResponsableCtaMaestra');
+        $('#dlgBuscarPersonaCtaMaestra').modal('hide');
+    } catch (error) {
+        if (version === versionBusquedaPersonaCuenta)
+            $('#estadoBusquedaPersonaCtaMaestra').text(error.message || 'Error al seleccionar la persona');
+    } finally {
+        seleccionPersonaCuentaEnCurso = false;
+    }
+}
+
+let solicitudResumenCuentaMaestra;
+let solicitudDetalleCuentaMaestra;
+let tablaDetalleCuentaMaestra;
+const graficasResumenCuentaMaestra = [];
+const formatoResumenCuentaMaestra = new Intl.NumberFormat('es-MX');
+const estadosResumenCuentaMaestra = ['Vigente', 'Histórico', 'Total'];
+
+async function cargarResumenCuentaMaestra() {
+    if (!document.getElementById('resumenCuentaMaestra')) return;
+    if (solicitudResumenCuentaMaestra) solicitudResumenCuentaMaestra.abort();
+    const solicitud = new AbortController();
+    solicitudResumenCuentaMaestra = solicitud;
+    // El selector del catálogo filtra su listado. El tablero permite explorar todos los entes autorizados.
+    const estado = $('#resumenCuentaEstado').text('Cargando resumen…');
+    $('#resumenCuentaFilas').empty();
+    $('#resumenTotalCuentas, #resumenTotalLineas').text('—');
+    $('#resumenVigCuentas, #resumenNovCuentas, #resumenVigLineas, #resumenNovLineas').empty();
+    graficasResumenCuentaMaestra.splice(0).forEach(grafica => grafica.destroy());
+    $('#resumenGraficaCuentas, #resumenGraficaLineas').empty();
+
+    try {
+        const respuesta = await fetch(contexto + baseCtaMaestraCat + '/resumen', {
+            headers: headersCtaMaestraCat,
+            signal: solicitud.signal
+        });
+        if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
+        const filas = await respuesta.json();
+        if (solicitud.signal.aborted) return;
+        dibujarResumenCuentaMaestra(filas);
+        estado.text(filas.length ? '' : 'No hay registros para las dependencias disponibles.');
+    } catch (error) {
+        if (!solicitud.signal.aborted)
+            estado.text('No se pudo cargar el resumen. ' + error.message);
+    }
+}
+
+function etiquetaEnteCuentaMaestra(fila) {
+    const codigo = String(fila.claveEnte ?? '').trim() || String(fila.idDependencia ?? '');
+    const clave = /^\d+$/.test(codigo) ? codigo.padStart(2, '0') : codigo;
+    const nombre = fila.nombreAbreviadoEnte?.trim() || fila.dependencia;
+    const separador = /^([^–—-]+)\s*[-–—]/.exec(nombre);
+    const prefijo = separador?.[1].trim();
+    const mismoCodigo = prefijo === clave || /^\d+$/.test(prefijo || '')
+        && /^\d+$/.test(clave) && prefijo.padStart(2, '0') === clave;
+    return clave && !mismoCodigo ? clave + ' - ' + nombre : nombre;
+}
+
+function dibujarResumenCuentaMaestra(filas) {
+    const formato = formatoResumenCuentaMaestra;
+    const tbody = $('#resumenCuentaFilas');
+    const totales = [0, 0, 0, 0, 0, 0];
+    const dependencias = filas.map(fila => {
+        const valores = [
+            fila.cuentasVigentes, fila.cuentasHistoricas, fila.cuentasVigentes + fila.cuentasHistoricas,
+            fila.lineasVigentes, fila.lineasHistoricas, fila.lineasVigentes + fila.lineasHistoricas
+        ];
+        valores.forEach((valor, indice) => { totales[indice] += valor; });
+        return {fila, valores};
+    });
+
+    const grupos = new Map();
+    for (const ente of dependencias) {
+        const grupo = ente.fila.grupoEnte?.trim();
+        const tipo = ente.fila.tipoEnte?.trim();
+        const ejecutivo = grupo === 'Poder Ejecutivo';
+        const nombre = ejecutivo ? grupo : tipo || grupo || 'Sin clasificación';
+        if (!grupos.has(nombre)) grupos.set(nombre, {entes: [], tipos: new Map()});
+        const nodo = grupos.get(nombre);
+        nodo.entes.push(ente);
+        if (ejecutivo) {
+            const categoria = tipo || 'Sin tipo de ente público';
+            if (!nodo.tipos.has(categoria)) nodo.tipos.set(categoria, []);
+            nodo.tipos.get(categoria).push(ente);
+        }
+    }
+
+    function subtotal(entes, indice) {
+        return entes.reduce((suma, ente) => suma + ente.valores[indice], 0);
+    }
+
+    function agregarGrupo(nombre, entes, anidado) {
+        const renglon = $('<tr class="fw-bold border-success">').prop('hidden', anidado).appendTo(tbody);
+        const titulo = nombre + ' (' + entes.length + ')';
+        const boton = $('<button type="button" class="btn btn-link text-start text-decoration-none p-0">')
+            .attr('aria-expanded', 'false').text('▸ ' + titulo);
+        $('<th scope="row">').toggleClass('ps-3', anidado).append(boton).appendTo(renglon);
+        totales.forEach((_, indice) => {
+            $('<td class="text-center">').text(formato.format(subtotal(entes, indice))).appendTo(renglon);
+        });
+        $('<td class="text-center text-muted">').text('No disponible').appendTo(renglon);
+        const hijos = [];
+        function cambiarExpansion(expandido) {
+            boton.attr('aria-expanded', String(expandido)).text((expandido ? '▾ ' : '▸ ') + titulo);
+            for (const hijo of hijos) {
+                hijo.renglon.hidden = !expandido;
+                if (!expandido) hijo.cambiarExpansion(false);
+            }
+        }
+        boton.on('click', () => cambiarExpansion(boton.attr('aria-expanded') !== 'true'));
+        return {renglon: renglon[0], hijos, cambiarExpansion};
+    }
+
+    function agregarEnte({fila, valores}, anidado) {
+        const etiquetaEnte = etiquetaEnteCuentaMaestra(fila);
+        const renglon = $('<tr>').prop('hidden', true).appendTo(tbody);
+        const desplegar = $('<button type="button" class="btn btn-link text-start text-decoration-none p-0">')
+            .attr({'aria-expanded': 'false', title: fila.dependencia}).text('▸ ' + etiquetaEnte);
+        $('<th scope="row" class="fw-normal">').addClass(anidado ? 'ps-5' : 'ps-4').append(desplegar).appendTo(renglon);
+
+        function agregarConteo(destino, valor, indice) {
+            const celda = $('<td class="text-center">').appendTo(destino);
+            if (valor === 0) {
+                celda.text('0');
+                return;
+            }
+            const tipo = indice < 3 ? 'cuentas' : 'lineas';
+            const estado = indice % 3;
+            const etiqueta = tipo === 'cuentas' ? 'cuentas maestras' : 'líneas telefónicas';
+            $('<button type="button" class="btn btn-link p-0 fw-bold text-decoration-none">')
+                .text(formato.format(valor))
+                .attr('aria-label', formato.format(valor) + ' ' + etiqueta + ', ' +
+                    estadosResumenCuentaMaestra[estado] + ', ' + fila.dependencia)
+                .on('click', () => abrirDetalleResumenCuentaMaestra(fila, tipo, estado))
+                .appendTo(celda);
+        }
+
+        valores.forEach((valor, indice) => agregarConteo(renglon, valor, indice));
+        $('<td class="text-center text-muted">').text('No disponible').appendTo(renglon);
+
+        const categorias = ['Cuentas maestras', 'Líneas telefónicas'].map((titulo, tipo) => {
+            const categoria = $('<tr class="table-light">').prop('hidden', true).appendTo(tbody);
+            $('<th scope="row" class="ps-5 fw-normal">').text(titulo).appendTo(categoria);
+            valores.forEach((valor, indice) => {
+                if (Math.floor(indice / 3) === tipo) agregarConteo(categoria, valor, indice);
+                else $('<td>').appendTo(categoria);
+            });
+            $('<td>').appendTo(categoria);
+            return categoria[0];
+        });
+        function cambiarExpansion(expandido) {
+            desplegar.attr('aria-expanded', String(expandido))
+                .text((expandido ? '▾ ' : '▸ ') + etiquetaEnte);
+            categorias.forEach(categoria => { categoria.hidden = !expandido; });
+        }
+        desplegar.on('click', () => cambiarExpansion(desplegar.attr('aria-expanded') !== 'true'));
+        return {renglon: renglon[0], cambiarExpansion};
+    }
+
+    const orden = [...grupos.entries()].sort(([a], [b]) =>
+        a === 'Poder Ejecutivo' ? -1 : b === 'Poder Ejecutivo' ? 1 : a.localeCompare(b, 'es'));
+    for (const [nombre, grupo] of orden) {
+        const padre = agregarGrupo(nombre, grupo.entes, false);
+        if (grupo.tipos.size) {
+            for (const [tipo, entes] of grupo.tipos) {
+                const categoria = agregarGrupo(tipo, entes, true);
+                padre.hijos.push(categoria);
+                categoria.hijos.push(...entes.map(ente => agregarEnte(ente, true)));
+            }
+        } else {
+            padre.hijos.push(...grupo.entes.map(ente => agregarEnte(ente, false)));
+        }
+    }
+
+    [['Cuentas', 0], ['Lineas', 3]].forEach(([tipo, indice]) => {
+        $('#resumenTotal' + tipo).text(formato.format(totales[indice + 2]));
+        $('#resumenVig' + tipo).text(formato.format(totales[indice]) + ' vigentes');
+        $('#resumenNov' + tipo).text(formato.format(totales[indice + 1]) + ' históricos');
+        const destino = document.getElementById('resumenGrafica' + tipo);
+        const conRegistros = orden.map(([nombre, grupo]) => ({
+            nombre, total: subtotal(grupo.entes, indice + 2)
+        })).filter(grupo => grupo.total > 0);
+        if (!conRegistros.length) {
+            destino.textContent = 'Sin registros';
+            return;
+        }
+        if (typeof ApexCharts === 'undefined') {
+            destino.textContent = 'Gráfica no disponible';
+            return;
+        }
+        const grafica = new ApexCharts(destino, {
+            chart: {type: 'donut', height: 260},
+            series: conRegistros.map(grupo => grupo.total),
+            labels: conRegistros.map(grupo => grupo.nombre),
+            dataLabels: {enabled: false},
+            legend: {position: conRegistros.length > 8 ? 'bottom' : 'right', height: 100},
+            tooltip: {y: {formatter: valor => formato.format(valor)}}
+        });
+        graficasResumenCuentaMaestra.push(grafica);
+        grafica.render();
+    });
+}
+
+function mostrarFichaLineaCuentaMaestra(fila, encabezados, filtro, origen) {
+    const datos = $('#datosFichaLineaCtaMaestra').empty();
+    encabezados.forEach((titulo, indice) => {
+        $('<dt class="col-sm-5">').text(titulo).appendTo(datos);
+        $('<dd class="col-sm-7">').text(fila.datos[indice] || '—').appendTo(datos);
+    });
+
+    const lista = $('#listaDetalleResumenCtaMaestra');
+    const ficha = $('#fichaLineaResumenCtaMaestra');
+    lista.prop('hidden', true);
+    ficha.prop('hidden', false);
+    $('#tituloFichaLineaCtaMaestra').trigger('focus');
+    $('#btnVolverLineasCtaMaestra').off('click.fichaLinea').on('click.fichaLinea', function () {
+        ficha.prop('hidden', true);
+        lista.prop('hidden', false);
+        tablaDetalleCuentaMaestra.columns.adjust();
+        origen.trigger('focus');
+    });
+    $('#btnEditarFichaLineaCtaMaestra').prop('hidden', !fila.editar)
+        .off('click.fichaLinea').on('click.fichaLinea', function () {
+            try {
+                sessionStorage.setItem('sigticEditarLineaTablero', JSON.stringify({
+                    numero: fila.numero, cuenta: fila.cuenta, filtro
+                }));
+                window.location.assign(this.dataset.url);
+            } catch (error) {
+                $('#estadoDetalleResumenCtaMaestra').text('No se pudo abrir el editor de la línea.');
+            }
+        });
+}
+
+async function abrirDetalleResumenCuentaMaestra(dependencia, tipo, estado) {
+    if (solicitudDetalleCuentaMaestra) solicitudDetalleCuentaMaestra.abort();
+    const solicitud = new AbortController();
+    solicitudDetalleCuentaMaestra = solicitud;
+    const modal = $('#dlgDetalleResumenCtaMaestra');
+    $('#fichaLineaResumenCtaMaestra').prop('hidden', true);
+    $('#listaDetalleResumenCtaMaestra').prop('hidden', false);
+    const tabla = $('#tablaDetalleResumenCtaMaestra');
+    const mensaje = $('#estadoDetalleResumenCtaMaestra').text('Cargando registros…');
+    if (tablaDetalleCuentaMaestra) {
+        tablaDetalleCuentaMaestra.destroy();
+        tablaDetalleCuentaMaestra = null;
+    }
+    tabla.find('thead, tbody').empty();
+    const cuentas = tipo === 'cuentas';
+    const encabezados = cuentas
+        ? ['Número de cuenta', 'Cliente', 'RFC', 'Unidad administrativa', 'Estatus']
+        : ['Número telefónico', 'Cuenta maestra', 'Unidad administrativa', 'Tipo de conexión',
+            'Alta', 'Baja', 'Estatus', 'Validación'];
+    const filtro = {
+        idEntePublico: dependencia.idDependencia,
+        isVigente: estado !== 1,
+        isHistorico: estado !== 0
+    };
+    $('#tituloDetalleResumenCtaMaestra').text(cuentas ? 'Cuentas maestras' : 'Líneas telefónicas');
+    $('#dependenciaDetalleResumenCtaMaestra').text(dependencia.dependencia);
+    $('#estatusDetalleResumenCtaMaestra').text(estadosResumenCuentaMaestra[estado]);
+    modal.off('hide.bs.modal.detalleResumen').one('hide.bs.modal.detalleResumen', () => solicitud.abort());
+    modal.modal('show');
+
+    try {
+        const respuesta = await fetch(contexto + baseCtaMaestraCat + '/resumen/detalle/' + tipo, {
+            method: 'POST',
+            headers: headersCtaMaestraCat,
+            body: JSON.stringify(filtro),
+            signal: solicitud.signal
+        });
+        if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
+        const filas = await respuesta.json();
+        if (solicitud.signal.aborted) return;
+        const cabecera = $('<tr>').appendTo(tabla.find('thead'));
+        [...encabezados, 'Acción'].forEach(titulo => $('<th scope="col">').text(titulo).appendTo(cabecera));
+        for (const fila of filas) {
+            const renglon = $('<tr>').appendTo(tabla.find('tbody'));
+            fila.datos.forEach(valor => $('<td>').text(valor == null ? '' : valor).appendTo(renglon));
+            const accion = $('<td>').appendTo(renglon);
+            if (!cuentas) {
+                const boton = $('<button type="button" class="btn btn-success btn-sm">')
+                    .attr({'aria-label': 'Ver datos de la línea ' + fila.numero, title: 'Ver datos'})
+                    .append($('<i class="bi bi-eye" aria-hidden="true">')).appendTo(accion);
+                boton.on('click', () => mostrarFichaLineaCuentaMaestra(fila, encabezados, filtro, boton));
+            } else if (fila.editar) {
+                const boton = $('<button type="button" class="btn btn-success btn-sm" aria-label="Editar" title="Editar">')
+                    .append($('<i class="bi bi-pencil-square" aria-hidden="true">')).appendTo(accion);
+                boton.on('click', () => {
+                    modal.one('hidden.bs.modal', () => editarCuentaMaestraCat(fila.numero)).modal('hide');
+                });
+            }
+        }
+        tablaDetalleCuentaMaestra = new DataTable('#tablaDetalleResumenCtaMaestra', {
+            autoWidth: false,
+            pagingType: 'full_numbers',
+            columnDefs: [{targets: -1, orderable: false}],
+            language: {url: contexto + '/include/datatables/spanish.json'}
+        });
+        mensaje.empty();
+    } catch (error) {
+        if (!solicitud.signal.aborted)
+            mensaje.text('No se pudo cargar el detalle. ' + error.message);
+    }
+}

@@ -77,4 +77,7 @@ public class CatCuentaMaestra implements Serializable {
 
     @Column(name = "CVE_ESTATUS", nullable = true)
     private String cveEstatus;
+
+    @Column(name = "CURP_RESPONSABLE_CUENTA_MAESTRA", length = 18)
+    private String curpResponsableCuentaMaestra;
 }

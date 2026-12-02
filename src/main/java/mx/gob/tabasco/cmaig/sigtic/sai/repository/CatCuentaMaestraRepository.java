@@ -18,4 +18,18 @@ public interface CatCuentaMaestraRepository extends CrudRepository<CatCuentaMaes
             "AND (:idEntePublico IS NULL OR c.entePublico.idEntePublico = :idEntePublico) " +
             "ORDER BY c.numCuentaMaestra")
     List<CatCuentaMaestra> findAllVigentesPorEnte(@Param("idEntePublico") Long idEntePublico);
+
+    @Query("SELECT c FROM CatCuentaMaestra c " +
+            "WHERE c.cveEstatus IN :estatus " +
+            "ORDER BY c.numCuentaMaestra")
+    List<CatCuentaMaestra> buscarPorEstatus(
+            @Param("estatus") List<String> estatus);
+
+    @Query("SELECT c FROM CatCuentaMaestra c " +
+            "WHERE c.entePublico.idEntePublico IN :entes " +
+            "AND c.cveEstatus IN :estatus " +
+            "ORDER BY c.numCuentaMaestra")
+    List<CatCuentaMaestra> buscarPorEntesYEstatus(
+            @Param("entes") List<Long> entes,
+            @Param("estatus") List<String> estatus);
 }
