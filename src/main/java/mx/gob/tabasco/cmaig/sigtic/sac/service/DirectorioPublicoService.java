@@ -66,7 +66,7 @@ public class DirectorioPublicoService {
                 predicates.add(cb.like(root.get("numeroExtensionInstitucional"), pattern(filtro.getExtension().trim()), '\\'));
             if (contentQuery) {
                 // Select public scalars directly, without hydrating the eager entity graph.
-                query.multiselect(root.get("idUsuarioEntePublico"), usuario.get("nombre"),
+                query.multiselect(root.get("idUsuarioEntePublico"), usuario.get("idUsuario"), usuario.get("nombre"),
                         usuario.get("segundoNombre"), usuario.get("apellidoPaterno"),
                         usuario.get("apellidoMaterno"), root.get("puesto"),
                         ente.get("idEntePublico"), ente.get("nombreEntePublico"),

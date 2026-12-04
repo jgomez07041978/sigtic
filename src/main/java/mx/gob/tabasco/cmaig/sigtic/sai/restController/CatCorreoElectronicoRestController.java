@@ -9,6 +9,7 @@ import mx.gob.tabasco.cmaig.sigtic.sac.service.EntePublicoService;
 import mx.gob.tabasco.cmaig.sigtic.sac.service.UnidadesAdministrativaService;
 import mx.gob.tabasco.cmaig.sigtic.sai.model.CatCorreoElectronico;
 import mx.gob.tabasco.cmaig.sigtic.sai.model.CatCorreoElectronicoBean;
+import mx.gob.tabasco.cmaig.sigtic.sai.model.CorreoElectronicoTablaRequest;
 import mx.gob.tabasco.cmaig.sigtic.sai.service.CatCorreoElectronicoService;
 import mx.gob.tabasco.cmaig.sigtic.sas.model.SegMenu;
 import mx.gob.tabasco.cmaig.sigtic.sas.model.SegPerfilPrivilegio;
@@ -87,13 +88,16 @@ public class CatCorreoElectronicoRestController {
 
 
     @PostMapping("/tablaCorreosElectronicos")
-    public JSONObject getCorreoElectronico(@RequestBody UnidadAdministrativa unidadAdministrativa){
+    public JSONObject getCorreoElectronico(@RequestBody CorreoElectronicoTablaRequest request){
 
         UserDetailsSesion authUser = (UserDetailsSesion) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         boolean existeRolVerPassword = authUser.getListaPerfil().stream().filter(p-> p.getNombrePerfil().equals("VER-PASSWORD-CORREO") ).findFirst().isPresent();
 
-        SegMenu segMenu=authUser.getListaMenu().stream().filter(p->p.getCodigo().equals("CORREO_ELECTRONICO")).findFirst().get();
-        SegPerfilPrivilegio segPerfilPrivilegio = segPerfilPrivilegioService.getPerfilPrivilegioMenu("SIGTIC",authUser.getUsername(), segMenu.getIdMenu());
+        SegMenu segMenu = authUser.getListaMenu() == null ? null : authUser.getListaMenu().stream()
+                .filter(menu -> "CORREO_ELECTRONICO".equals(menu.getCodigo()))
+                .findFirst().orElse(null);
+        SegPerfilPrivilegio segPerfilPrivilegio = segMenu == null ? null
+                : segPerfilPrivilegioService.getPerfilPrivilegioMenu("SIGTIC", authUser.getUsername(), segMenu.getIdMenu());
 
         List<EntePublico> listaEntePublico=null;
         if (authUser.isAdministradorSigtic())
@@ -106,23 +110,35 @@ public class CatCorreoElectronicoRestController {
         List<CatCorreoElectronicoBean> listaCorreo = null;
 
         if (authUser.isAdministradorSigtic()){
-            if ((unidadAdministrativa.getCorreoSearch()!=null && !unidadAdministrativa.getCorreoSearch().equals("")))
-                listaCorreo = catCorreoElectronicoService.obtenerCorreosElectronicosSearchAdmin(unidadAdministrativa.getCorreoSearch());
+            if ((request.getCorreoSearch()!=null && !request.getCorreoSearch().equals("")))
+                listaCorreo = catCorreoElectronicoService.obtenerCorreosElectronicosSearchAdmin(request.getCorreoSearch());
             else
-                listaCorreo = catCorreoElectronicoService.obtenerCorreosElectronicos(unidadAdministrativa.getIdEntePublico(), unidadAdministrativa.getIdUnidadAdministrativa());
+                listaCorreo = catCorreoElectronicoService.obtenerCorreosElectronicos(request.getIdEntePublico(), request.getIdUnidadAdministrativa());
         }else{
-            if (unidadAdministrativa.getCorreoSearch()!=null && !unidadAdministrativa.getCorreoSearch().equals(""))
-                listaCorreo = catCorreoElectronicoService.obtenerCorreosElectronicosSearch(unidadAdministrativa.getCorreoSearch(), unidadAdministrativa.getIdEntePublico());
+            if (request.getCorreoSearch()!=null && !request.getCorreoSearch().equals(""))
+                listaCorreo = catCorreoElectronicoService.obtenerCorreosElectronicosSearch(request.getCorreoSearch(), request.getIdEntePublico());
             else
-                    listaCorreo = catCorreoElectronicoService.obtenerCorreosElectronicos(unidadAdministrativa.getIdEntePublico(), unidadAdministrativa.getIdUnidadAdministrativa());
+                    listaCorreo = catCorreoElectronicoService.obtenerCorreosElectronicos(request.getIdEntePublico(), request.getIdUnidadAdministrativa());
         }
 
-
-
+        if (listaCorreo == null)
+            listaCorreo = new ArrayList<>();
+        int totalRegistros = listaCorreo.size();
+        int longitud = request.getLength() == null || request.getLength() < 1
+                ? 10
+                : Math.min(request.getLength(), 100);
+        long inicioSolicitado = request.getStart() != null
+                ? request.getStart()
+                : ((long) (request.getPagina() == null ? 1 : request.getPagina()) - 1) * longitud;
+        int inicio = (int) Math.min(Integer.MAX_VALUE, Math.max(0L, inicioSolicitado));
+        int fin = (int) Math.min((long) inicio + longitud, totalRegistros);
+        List<CatCorreoElectronicoBean> paginaCorreo = inicio >= totalRegistros
+                ? new ArrayList<>()
+                : listaCorreo.subList(inicio, fin);
 
         JSONArray array = new JSONArray();
         JSONObject jsonObject = new JSONObject();
-        listaCorreo.forEach(correo->{
+        paginaCorreo.forEach(correo->{
             JSONArray json = new JSONArray();
 
             if (correo.getCurpUsuario()!=null){
@@ -161,7 +177,7 @@ public class CatCorreoElectronicoRestController {
                 actualizar="S";
 
             String checked="";
-            if (correo.getEstatusValidacion().equals("VIG"))
+            if ("VIG".equals(correo.getEstatusValidacion()))
                 checked="checked";
 
 
@@ -172,7 +188,7 @@ public class CatCorreoElectronicoRestController {
 
             /**/
 
-            if (segPerfilPrivilegio.getValidar() && actualizar=="S")
+            if (segPerfilPrivilegio != null && Boolean.TRUE.equals(segPerfilPrivilegio.getValidar()) && "S".equals(actualizar))
                 enlaces+=control;
 
  /*               enlaces += "<a href=#' class='btn btn-success' role='button' data-toggle='tooltip' data-placement='top' title='Validar Correo Como Vigente' onclick='validarCorreo(" + correo.getIdCorreoElectronico() + ",\"VIG\")'><i class='fas fa-check-circle'></i></a>";
@@ -180,13 +196,13 @@ public class CatCorreoElectronicoRestController {
                 enlaces += "<a href='javascript:void(0);' class='btn btn-danger' role='button' data-toggle='tooltip' data-placement='top' title='Validar Correo como No Vigente' onclick='validarCorreo(" + correo.getIdCorreoElectronico() + ",\"NOV\")'><i class='fas fa-ban'></i></a>";
 */
 
-            if (segPerfilPrivilegio.getEditar())
-                enlaces += "<a href='#' class='btn btn-success' role='button' data-toggle='tooltip' data-placement='top' title='Editar Sistema' onclick='editarCorreo(" + correo.getIdCorreoElectronico() + ",\""+actualizar+"\")'><i class='bi bi-pencil-square'></i></a>";
-            if (segPerfilPrivilegio.getEliminar() && actualizar=="S")
-                enlaces += "<a href='javascript:void(0);' class='btn btn-danger' role='button' data-toggle='tooltip' data-placement='top' title='Eliminar Sistema' onclick='eliminarCorreo(" + correo.getIdCorreoElectronico() + ")'><i class='bi bi-trash3'></i></a>";
+            if (segPerfilPrivilegio != null && Boolean.TRUE.equals(segPerfilPrivilegio.getEditar()))
+                enlaces += "<a href='#' class='btn btn-correo-action' role='button' data-toggle='tooltip' data-placement='top' title='Editar Correo' onclick='editarCorreo(" + correo.getIdCorreoElectronico() + ",\""+actualizar+"\")'><i class='bi bi-pencil-square'></i></a>";
+            if (segPerfilPrivilegio != null && Boolean.TRUE.equals(segPerfilPrivilegio.getEliminar()) && "S".equals(actualizar))
+                enlaces += "<a href='javascript:void(0);' class='btn btn-correo-action' role='button' data-toggle='tooltip' data-placement='top' title='Eliminar Correo' onclick='eliminarCorreo(" + correo.getIdCorreoElectronico() + ")'><i class='bi bi-trash3'></i></a>";
             enlaces += "</div>";
 
-            if (correo.getCveEstatus().equals("NOV"))
+            if ("NOV".equals(correo.getCveEstatus()))
                 json.add("");
             else
                 json.add(enlaces);
@@ -195,7 +211,10 @@ public class CatCorreoElectronicoRestController {
 
         });
 
-        jsonObject.put("aaData", array);
+        jsonObject.put("draw", request.getDraw() == null ? 0 : request.getDraw());
+        jsonObject.put("recordsTotal", totalRegistros);
+        jsonObject.put("recordsFiltered", totalRegistros);
+        jsonObject.put("data", array);
         return jsonObject;
     }
 

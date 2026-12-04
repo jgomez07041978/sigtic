@@ -1,5 +1,8 @@
+(function (window, $) {
+"use strict";
+
 const headers = {
-    "X-CSRF-Token": $('input[name="_csrf"]').val(),
+    "X-CSRF-TOKEN": $('input[name="_csrf"]').val(),
     "Content-type": "application/json; charset=UTF-8"
 };
 
@@ -19,13 +22,18 @@ let chartCorreoEstatus = null;
 let chartCorreoPorTipo = null;
 
 let tableCorreo;
+const pageInput = document.getElementById("pageInput");
+let categoriaRequest = Promise.resolve();
 $(document).ready(function () {
 
     //document.addEventListener("DOMContentLoaded",obtienCorreosElectronicos);
-    pageInput.addEventListener("change",paginate);
+    if (pageInput) {
+        pageInput.addEventListener("change", paginate);
+    }
 
     $('.tree').treegrid();
     $('[data-bs-toggle="tooltip"]').tooltip();
+    $('#correoUnidadSearch').on('input', aplicarFiltroUnidadesCorreo);
 
 
     if ($("#rolEntePublico").val() == "1") {
@@ -176,7 +184,8 @@ $(document).ready(function () {
         $("#idUnidadAdministrativa").val("");
         $("#descUnidadAdministrativa").val("");
 
-        obtenerCategoria($("#idEntePublico").val());
+        categoriaRequest = obtenerCategoria($("#idEntePublico").val(), idCategoriaTemp);
+        idCategoriaTemp = "";
 
         obtienearbolPorInstitucion2(function (data) {
 
@@ -575,22 +584,30 @@ const inicializarDependencias = async () => {
 
 function obtienCorreosElectronicos(idEntePublicoSearch, idUnidadAdministrativaSearch, correoSearch) {
 
+    if (pageInput) {
+        pageInput.value = "1";
+    }
+
     tableCorreo = new DataTable('#tableCorreoElectronicos', {
         responsive: true,
         //sPaginationType: "full_numbers",
         bDestroy: true,
         //paging: false,
         ordering: false,
+        searching: false,
         ajax: {
             url: contexto + '/api/catalogo/tic/tablaCorreosElectronicos',
             type: 'POST',
             dataType: 'json',
             contentType: "application/json; charset=utf-8",
             beforeSend: function (xhr) {
-                xhr.setRequestHeader('X-CSRF-Token', $('input[name="_csrf"]').val())
+                xhr.setRequestHeader('X-CSRF-TOKEN', $('input[name="_csrf"]').val())
             },
             data: function (d) {
+                const longitud = d.length > 0 ? d.length : 10;
+                const pagina = Math.floor(d.start / longitud) + 1;
                 return JSON.stringify($.extend({}, d, {
+                    pagina: pagina,
                     idEntePublico: idEntePublicoSearch,
                     idUnidadAdministrativa: idUnidadAdministrativaSearch,
                     correoSearch: correoSearch
@@ -598,7 +615,7 @@ function obtienCorreosElectronicos(idEntePublicoSearch, idUnidadAdministrativaSe
             }
         },
         bProcessing: true,
-        bServerSide: false,
+        serverSide: true,
         language: {
             "url": contexto + '/include/datatables/spanish.json'
         },
@@ -617,16 +634,52 @@ function obtienCorreosElectronicos(idEntePublicoSearch, idUnidadAdministrativaSe
     })*/
 
     tableCorreo.on("page", () =>{
-        if(pageInput.valueAsNumber !== tableCorreo.page.info().page+1)
+        if (pageInput && pageInput.valueAsNumber !== tableCorreo.page.info().page + 1)
             pageInput.valueAsNumber = tableCorreo.page.info().page+1;
     });
 
 }
 
 function paginate(e){
-    if(e.target.checkValidity()){
-        tableCorreo.page(e.target.valueAsNumber-1).draw('page');
-    }
+    if (!tableCorreo || !e || !e.target || !e.target.checkValidity()) return;
+
+    const pageInfo = tableCorreo.page.info();
+    const requestedPage = Math.floor(e.target.valueAsNumber);
+    const lastPage = Math.max(pageInfo.pages, 1);
+    const page = Math.min(Math.max(requestedPage, 1), lastPage);
+
+    e.target.value = String(page);
+    tableCorreo.page(page - 1).draw('page');
+}
+
+function normalizarBusquedaUnidad(texto) {
+    return String(texto || "")
+        .toLocaleLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim();
+}
+
+function aplicarFiltroUnidadesCorreo() {
+    const consulta = normalizarBusquedaUnidad($('#correoUnidadSearch').val());
+    const filas = $('#tableCorreoGroup tbody tr');
+    filas.removeClass('correo-unidad-no-match');
+
+    if (!consulta) return;
+
+    filas.each(function () {
+        if (!this.classList.contains('treegrid-parent-0')) return;
+
+        const textoUnidad = normalizarBusquedaUnidad(this.cells[0] ? this.cells[0].textContent : '');
+        if (textoUnidad.includes(consulta)) return;
+
+        const claseFila = Array.from(this.classList).find(clase => /^treegrid-\d+$/.test(clase));
+        if (!claseFila) return;
+
+        const idUnidad = claseFila.substring('treegrid-'.length);
+        $(this).addClass('correo-unidad-no-match');
+        filas.filter('.treegrid-parent-' + idUnidad).addClass('correo-unidad-no-match');
+    });
 }
 
 function limpiarFormularioSearch() {
@@ -684,7 +737,7 @@ function obtenUsuariosSearch() {
             dataType: 'json',
             contentType: "application/json; charset=utf-8",
             beforeSend: function (xhr) {
-                xhr.setRequestHeader('X-CSRF-Token', $('input[name="_csrf"]').val())
+                xhr.setRequestHeader('X-CSRF-TOKEN', $('input[name="_csrf"]').val())
             },
             data: function (d) {
                 return JSON.stringify($.extend({}, d,
@@ -804,11 +857,12 @@ const obtenerEstatusCorreoElectronico = async () => {
 };
 
 
-const obtenerCategoria = async (idEntePublico) => {
+const obtenerCategoria = async (idEntePublico, categoriaSeleccionada = "") => {
 
-    if (idEntePublico == null || idEntePublico == "")
+    if (idEntePublico == null || idEntePublico == "") {
         $("#idCategoria").empty();
-    else {
+        return;
+    } else {
 
         const options = {
             method: "GET",
@@ -822,8 +876,8 @@ const obtenerCategoria = async (idEntePublico) => {
         if (res.ok) {
             offLoading(null);
             llenarCombo('#idCategoria', 'idCategoriaUsuario', 'nombreCategoriaUsuario', respJSON);
-            if (idCategoriaTemp != null && idCategoriaTemp != "") {
-                $("#idCategoria").val(idCategoriaTemp);
+            if (categoriaSeleccionada != null && categoriaSeleccionada !== "") {
+                $("#idCategoria").val(String(categoriaSeleccionada)).trigger("change");
             }
 
         } else {
@@ -848,14 +902,17 @@ function seleccionarUsuario(idUsuario) {
         dataType: 'JSON',
         contentType: 'application/json',
         beforeSend: function (xhr) {
-            xhr.setRequestHeader('X-CSRF-Token', $('input[name="_csrf"]').val())
+            xhr.setRequestHeader('X-CSRF-TOKEN', $('input[name="_csrf"]').val())
         },
-        success: function (response) {
+        success: async function (response) {
 
             $('#dlgModalFormSearchCorreoElectronico').modal('hide');
             var catUsuario = response;
 
-            console.log(catUsuario);
+            const datosInstitucion = await obtenerDatosInstitucionUsuario(
+                catUsuario.idUsuario,
+                $('#idEntePublico').val()
+            );
 
             $("#idTitularCorreoElectronico").val(catUsuario.idUsuario);
             $("#nombreTitularText").text(catUsuario.nombreCompleto);
@@ -863,6 +920,9 @@ function seleccionarUsuario(idUsuario) {
             $("#curp").val(catUsuario.curp);
             $("#correoPersonal").val(catUsuario.correoPersonal);
             $("#celular").val(catUsuario.numCelular);
+            $("#puesto").val("");
+            $("#idCategoria").val("").trigger('change');
+            aplicarDatosInstitucionCorreo(datosInstitucion, false);
             $('#preloader').modal('hide');
             $('#dlgModalFormCorreoElectronicoForm').modal('show');
         },
@@ -876,6 +936,37 @@ function seleccionarUsuario(idUsuario) {
             });
         }
     });
+}
+
+async function obtenerDatosInstitucionUsuario(idUsuario, idEntePublico) {
+    if (!idUsuario || !idEntePublico) return null;
+
+    try {
+        await categoriaRequest;
+        const respuesta = await fetch(
+            contexto + '/api/catalogoCatUsuarioEntePublico/getUsuarioEntePublico/'
+            + encodeURIComponent(idUsuario) + '/' + encodeURIComponent(idEntePublico),
+            {method: 'GET', headers: headers}
+        );
+        return respuesta.ok ? await respuesta.json() : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function aplicarDatosInstitucionCorreo(datosInstitucion, conservarValoresSiVacios) {
+    if (!datosInstitucion) return;
+
+    if (datosInstitucion.puesto || !conservarValoresSiVacios) {
+        $('#puesto').val(datosInstitucion.puesto || '');
+    }
+
+    const idCategoria = datosInstitucion.categoria
+        ? datosInstitucion.categoria.idCategoriaUsuario
+        : '';
+    if (idCategoria || !conservarValoresSiVacios) {
+        $('#idCategoria').val(idCategoria ? String(idCategoria) : '').trigger('change');
+    }
 }
 
 
@@ -1101,6 +1192,15 @@ const getCorreo = async (idCorreoElectronico) => {
                 //$("#idEntePublico").trigger('change');
             }
             $("#idEntePublico").trigger('change');
+            await categoriaRequest;
+
+            if (respJSON.catUsuario != null) {
+                const datosInstitucion = await obtenerDatosInstitucionUsuario(
+                    respJSON.catUsuario.idUsuario,
+                    $("#idEntePublico").val()
+                );
+                aplicarDatosInstitucionCorreo(datosInstitucion, true);
+            }
 
             if (respJSON.unidadAdministrativa != null) {
                 $("#idUnidadAdministrativa").val(respJSON.unidadAdministrativa.idUnidadAdministrativa);
@@ -1317,7 +1417,7 @@ function editarUsuario(idUsuario) {
         dataType: 'JSON',
         contentType: 'application/json',
         beforeSend: function (xhr) {
-            xhr.setRequestHeader('X-CSRF-Token', $('input[name="_csrf"]').val())
+            xhr.setRequestHeader('X-CSRF-TOKEN', $('input[name="_csrf"]').val())
         },
         success: function (response) {
 
@@ -1385,7 +1485,7 @@ const getConcentradoTipoCorreo = async (idEntePublico) => {
             let tTotal=0;
 
             var item = 0;
-            for (i = 0; i < respJSON.listaConcentrado.length; i++) {
+            for (let i = 0; i < respJSON.listaConcentrado.length; i++) {
                 var fila = "<tr>";
                 fila = fila + "<td class=' " + coloresText[item] + "'><i class='fas fa-circle " + coloresText[item] + " fa-fw'></i> " + respJSON.listaConcentrado[i].nombre + "</td>";
                 fila = fila + "<td class=' " + coloresText[item] + "'>" + number_format(respJSON.listaConcentrado[i].totalActivo, 0) + "</td>";
@@ -1446,7 +1546,7 @@ const getConcentradoTipoCorreoAll = async () => {
             let tTotal=0;
 
             var item = 0;
-            for (i = 0; i < respJSON.listaConcentrado.length; i++) {
+            for (let i = 0; i < respJSON.listaConcentrado.length; i++) {
                 var fila = "<tr>";
                 fila = fila + "<td class='fw-bold " + coloresText[item] + "'><i class='fas fa-circle " + coloresText[item] + " fa-fw'></i> " + respJSON.listaConcentrado[i].nombre + "</td>";
                 fila = fila + "<td class='fw-bold " + coloresText[item] + "'>" + number_format(respJSON.listaConcentrado[i].totalActivo, 0) + "</td>";
@@ -1877,6 +1977,8 @@ const obtenTablaCorreoGroup = async(idEntePublico, idUnidadAdministrativa) => {
                 $('.'+elemento.clasePadre).treegrid("add",[fila]);
             });
 
+            aplicarFiltroUnidadesCorreo();
+
             $("#cargadoTree").val("SI");
             $("#cargadoTree").trigger('change');
 
@@ -1926,7 +2028,7 @@ function verCorreos(idEntePublico, idUnidadAdministrativa, idTipoCorreo, estatus
             dataType: 'json',
             contentType: "application/json; charset=utf-8",
             beforeSend: function(xhr) {
-                xhr.setRequestHeader('X-CSRF-Token', $('input[name="_csrf"]').val())
+                xhr.setRequestHeader('X-CSRF-TOKEN', $('input[name="_csrf"]').val())
             },
             data: function (d) {
                 return JSON.stringify($.extend({}, d, {
@@ -1967,3 +2069,20 @@ function verCorreos(idEntePublico, idUnidadAdministrativa, idTipoCorreo, estatus
     });
 
 }
+
+// The templates and table rows use inline handlers. Keep only those entry points
+// on window; the rest of this module stays private when a view is loaded again.
+Object.assign(window, {
+    seleccionaHoja,
+    ocultarBarra,
+    limpiarFormularioSearch,
+    changeEstatus,
+    limpiarFormCorreo,
+    seleccionarUsuario,
+    mostrarClave,
+    validarCorreo,
+    editarCorreo,
+    eliminarCorreo,
+    verCorreos
+});
+})(window, jQuery);

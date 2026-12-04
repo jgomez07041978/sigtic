@@ -1,6 +1,7 @@
 package mx.gob.tabasco.cmaig.sigtic.sac.controller;
 
 import mx.gob.tabasco.cmaig.sigtic.sas.security.UserDetailsSesion;
+import mx.gob.tabasco.cmaig.sigtic.sac.repository.CatUsuarioRepository;
 import mx.gob.tabasco.cmaig.sigtic.sas.service.SegUsuarioService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -21,6 +22,9 @@ public class DirectorioController {
     @Autowired
     private SegUsuarioService segUsuarioService;
 
+    @Autowired
+    private CatUsuarioRepository catUsuarioRepository;
+
     @GetMapping("/directorio")
     public String usuarios(Model model, Authentication authentication) {
 
@@ -35,6 +39,15 @@ public class DirectorioController {
             model.addAttribute("listaMenu", user != null && user.getListaMenuBean() != null
                     ? user.getListaMenuBean() : Collections.emptyList());
             model.addAttribute("activarMenu", "DIRECTORIO");
+            Long idUsuarioCatalogo = user != null && user.getCatUsuarioEntePublico() != null
+                    && user.getCatUsuarioEntePublico().getCatUsuario() != null
+                    ? user.getCatUsuarioEntePublico().getCatUsuario().getIdUsuario() : null;
+            if (idUsuarioCatalogo == null && user != null && user.getRfc() != null) {
+                idUsuarioCatalogo = catUsuarioRepository.findByRfc(user.getRfc())
+                        .map(catalogo -> catalogo.getIdUsuario()).orElse(null);
+            }
+            model.addAttribute("directorioCurrentUserId", idUsuarioCatalogo);
+            model.addAttribute("directorioPhotoAdmin", user != null && user.isAdministradorSigtic());
             if (user != null) model.addAttribute("perfil", segUsuarioService.getPerfil());
         }
         model.addAttribute("directorioReturnUrl", authenticated ? "/inicio" : "/login");
