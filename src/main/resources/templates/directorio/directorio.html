@@ -17,6 +17,8 @@
 </head>
 <body th:class="${directorioAuthenticated} ? 'directory-authenticated' : null">
 <input type="hidden" id="contextSigtic" th:value="${contextSigtic}">
+<input type="hidden" id="directoryCurrentUserId" th:value="${directorioCurrentUserId}">
+<input type="hidden" id="directoryPhotoAdmin" th:value="${directorioPhotoAdmin}">
 <input type="hidden" th:if="${directorioAuthenticated and _csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
 <header class="directory-header">
     <div class="container-fluid directory-width directory-header-content">

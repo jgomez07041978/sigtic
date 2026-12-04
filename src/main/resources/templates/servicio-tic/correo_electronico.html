@@ -7,13 +7,14 @@
     <link th:href="@{/include/vakata-jstree-8c1bcc8/dist/themes/default/style.css}" rel="stylesheet">
     <link th:href="@{/include/jQuery-Treegrid/dist/css/jquery.treegrid.css}" rel="stylesheet">
     <link th:href="@{/include/apexcharts-bundle/dist/apexcharts.css}" rel="stylesheet">
+    <link th:href="@{/css/correo-electronico.css}" rel="stylesheet">
 </head>
 <body>
 <div th:replace="layout/mainLayout :: header"></div>
 
 <div th:replace="layout/mainLayout :: sidebar"></div>
 
-<main id="main" class="main">
+<main id="main" class="main correo-electronico-page">
     <div class="pagetitle">
         <h1><button class="btn btn-primary" type="button"  onclick="ocultarBarra()"><i class="fas fa-angle-double-left fa-1x" id="idIcoControl" style="cursor: pointer"></i></button> <span th:text="${titlePage}"></span></h1>
         <input type="hidden" name="idEntePublicoSession" id="idEntePublicoSession" th:value="${idEntePublicoSession}">
@@ -27,15 +28,6 @@
                 <div class="col-xs-12 col-sm-12 col-md-12 col-xxl-3 col-lg-3" id="idCorreoLeft">
                     <section class="dashboard">
                         <div class="row">
-                            <div class="col-12" th:if="${activeAgregar}">
-                                <div class="card pt-3">
-                                    <div class="card-body">
-                                        <div class="d-grid gap-2">
-                                            <button type="button" id="idNuevoCorreo" class="btn btn-primary"><i class="bi bi-envelope-plus"></i> Alta de Correo</button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
                             <div class="col-12">
                                 <div class="card pt-3 info-card sales-card">
                                     <div class="card-body">
@@ -100,6 +92,9 @@
                     </section>
                 </div>
                 <div class="col-xs-12 col-sm-12 col-md-12 col-xxl-9 col-lg-9" id="idCorreoPrincipal">
+                    <div class="d-flex justify-content-end mb-2" th:if="${activeAgregar}">
+                        <button type="button" id="idNuevoCorreo" class="btn btn-primary btn-lg"><i class="bi bi-envelope-plus"></i> Alta de Correo</button>
+                    </div>
                     <div class="card">
                         <div class="card-body pt-3">
                             <th:block th:replace="layout/combos :: comboDependencia" />
@@ -143,8 +138,12 @@
                                         <div class="col-12">
                                             <div class="card">
                                                 <div class="card-body">
-                                                    <div class="d-flex align-items-center highlight-toolbar ps-3 pe-2 py- border-0 border-bottom">
+                                                    <div class="d-flex align-items-center justify-content-between highlight-toolbar ps-3 pe-2 border-0 border-bottom gap-3">
                                                         <small class="card-title">Correos</small>
+                                                        <div class="input-group correo-unidad-search">
+                                                            <span class="input-group-text" aria-hidden="true"><i class="bi bi-search"></i></span>
+                                                            <input type="search" class="form-control" id="correoUnidadSearch" placeholder="Buscar unidad administrativa" aria-label="Buscar unidad administrativa" autocomplete="off">
+                                                        </div>
                                                     </div>
                                                     <table id="tableCorreoGroup" class="tree table table-sm table-hover tree_style">
                                                         <thead>
