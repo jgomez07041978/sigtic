@@ -62,6 +62,7 @@ public class SegUsuarioServiceImp implements SegUsuarioService {
         Perfil perfil=new Perfil();
         perfil.setUserNameShort(authUser.getUserNameShort());
         perfil.setUserNameFull(authUser.getCatUsuarioEntePublico().getCatUsuario().getNombreCompleto());
+        perfil.setIdUsuario(authUser.getCatUsuarioEntePublico().getCatUsuario().getIdUsuario());
         perfil.setCorreo(authUser.getCatUsuarioEntePublico().getCorreoInstitucional());
         perfil.setNombre(authUser.getCatUsuarioEntePublico().getCatUsuario().getNombre());
         perfil.setSegundoNombre(authUser.getCatUsuarioEntePublico().getCatUsuario().getSegundoNombre());

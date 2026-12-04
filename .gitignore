@@ -39,4 +39,8 @@ build/
 sigtic-dev.env
 sigtic-prod.env
 
+# Fotos del directorio (se almacenan en el proyecto, no se versionan)
+/archivos_sigtic/usuarios/fotos/*
+!/archivos_sigtic/usuarios/fotos/.gitkeep
+
 /logs/

@@ -58,7 +58,7 @@ public class SigticAutenticationSuccessHandler implements AuthenticationSuccessH
 
         Captcha captcha=captchaRepository.findBySistema("SIGTIC").get();
 
-        Map<String, Object> data = new HashMap<>();
+        String redirect = "/inicio";
 
         if (captcha.getValidarCaptcha().intValue()==1) {
 
@@ -82,15 +82,31 @@ public class SigticAutenticationSuccessHandler implements AuthenticationSuccessH
                 throw new ReCaptchaInvalidException("Error: reCaptcha no fue validado.");
             }
 
-            data.put("redirect",responseVer.getAction());
+            String recaptchaAction = responseVer.getAction();
+            if (recaptchaAction != null && !recaptchaAction.trim().isEmpty()) {
+                redirect = recaptchaAction.trim();
+            }
         }
-        else
-            data.put("redirect","/inicio");
 
-        response.setStatus(HttpServletResponse.SC_OK);
-        data.put("code", 200);
+        // El formulario normalmente se envía por AJAX. Si el JavaScript no
+        // logra interceptar el submit, el navegador debe recibir una redirección
+        // HTTP y no el JSON como una página visible.
+        boolean ajaxRequest = "XMLHttpRequest".equalsIgnoreCase(
+                request.getHeader("X-Requested-With"));
+        if (!ajaxRequest) {
+            if (!redirect.startsWith("/")) {
+                redirect = "/" + redirect;
+            }
+            response.sendRedirect(request.getContextPath() + redirect);
+            return;
+        }
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("redirect", redirect);
+        data.put("code", HttpServletResponse.SC_OK);
         data.put("status", "success");
-
+        response.setStatus(HttpServletResponse.SC_OK);
+        response.setContentType("application/json;charset=UTF-8");
         response.getOutputStream().println(objectMapper.writeValueAsString(data));
     }
 

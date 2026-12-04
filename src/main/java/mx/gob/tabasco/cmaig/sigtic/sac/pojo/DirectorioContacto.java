@@ -7,6 +7,8 @@ import mx.gob.tabasco.cmaig.sigtic.sac.model.CatUsuarioEntePublico;
 @Getter
 public class DirectorioContacto {
     private final Long id;
+    private final Long idUsuario;
+    private final String fotoUrl;
     private final String nombreCompleto;
     private final String puesto;
     private final Long idEntePublico;
@@ -22,7 +24,18 @@ public class DirectorioContacto {
             String apellidoMaterno, String puesto, Long idEntePublico,
             String entePublico, Long idUnidadAdministrativa, String unidadAdministrativa,
             String telefono, String extension, String correo, String estado) {
+        this(id, null, nombre, segundoNombre, apellidoPaterno, apellidoMaterno, puesto,
+                idEntePublico, entePublico, idUnidadAdministrativa, unidadAdministrativa,
+                telefono, extension, correo, estado);
+    }
+
+    public DirectorioContacto(Long id, Long idUsuario, String nombre, String segundoNombre,
+            String apellidoPaterno, String apellidoMaterno, String puesto, Long idEntePublico,
+            String entePublico, Long idUnidadAdministrativa, String unidadAdministrativa,
+            String telefono, String extension, String correo, String estado) {
         this.id = id;
+        this.idUsuario = idUsuario;
+        this.fotoUrl = idUsuario == null ? null : "/api/directorio/fotos/" + idUsuario;
         StringBuilder fullName = new StringBuilder();
         for (String part : new String[] {nombre, segundoNombre, apellidoPaterno, apellidoMaterno})
             if (part != null) fullName.append(' ').append(part);
@@ -40,6 +53,8 @@ public class DirectorioContacto {
 
     public DirectorioContacto(CatUsuarioEntePublico contacto) {
         id = contacto.getIdUsuarioEntePublico();
+        idUsuario = contacto.getCatUsuario() == null ? null : contacto.getCatUsuario().getIdUsuario();
+        fotoUrl = idUsuario == null ? null : "/api/directorio/fotos/" + idUsuario;
         nombreCompleto = contacto.getCatUsuario() == null ? "" :
                 contacto.getCatUsuario().getNombreCompleto().trim().replaceAll("\\s+", " ");
         puesto = contacto.getPuesto();

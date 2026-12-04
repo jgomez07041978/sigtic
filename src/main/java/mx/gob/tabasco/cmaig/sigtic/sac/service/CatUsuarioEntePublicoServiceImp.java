@@ -517,17 +517,56 @@ public class CatUsuarioEntePublicoServiceImp implements CatUsuarioEntePublicoSer
         Optional<CatUsuario> catUsuarioOp = catUsuarioRepository.findById(idUsuario);
         Optional<EntePublico> entePublicoOp = entePublicoRepository.findById(idEntePublico);
 
+        CatUsuarioEntePublico usuarioEntePublico = null;
         if (catUsuarioOp.isPresent() && entePublicoOp.isPresent()){
             Optional<CatUsuarioEntePublico> catUsuarioEntePublicoOp = catUsuarioEntePublicoRepository.findByEntePublicoAndCatUsuario(entePublicoOp.get(),catUsuarioOp.get());
 
             if (catUsuarioEntePublicoOp.isPresent())
-                return catUsuarioEntePublicoOp.get();
+                usuarioEntePublico = catUsuarioEntePublicoOp.get();
         }
 
-        CatUsuarioEntePublico catUsuarioEntePublico = new CatUsuarioEntePublico();
-        catUsuarioEntePublico.setCatUsuario(catUsuarioOp.get());
+        if (usuarioEntePublico == null) {
+            usuarioEntePublico = new CatUsuarioEntePublico();
+            usuarioEntePublico.setCatUsuario(catUsuarioOp.get());
+        }
 
-        return catUsuarioEntePublico;
+        String curp = catUsuarioOp.get().getCurp();
+        if (curp != null && (!org.springframework.util.StringUtils.hasText(usuarioEntePublico.getPuesto())
+                || usuarioEntePublico.getCategoria() == null)) {
+            List<CatUsuarioEntePublico> registrosPorCurp = catUsuarioEntePublicoRepository.getListaUsuariosPorCurp(curp);
+            registrosPorCurp.sort((a, b) -> {
+                Timestamp fechaA = a.getFechaUltimoCambio();
+                Timestamp fechaB = b.getFechaUltimoCambio();
+                if (fechaA == null && fechaB == null) return 0;
+                if (fechaA == null) return 1;
+                if (fechaB == null) return -1;
+                return fechaB.compareTo(fechaA);
+            });
+
+            for (CatUsuarioEntePublico registro : registrosPorCurp) {
+                if (registro.getIdUsuarioEntePublico() != null
+                        && registro.getIdUsuarioEntePublico().equals(usuarioEntePublico.getIdUsuarioEntePublico())) {
+                    continue;
+                }
+                if (!"VIG".equals(registro.getCveEstatus())) {
+                    continue;
+                }
+
+                if (!org.springframework.util.StringUtils.hasText(usuarioEntePublico.getPuesto())
+                        && org.springframework.util.StringUtils.hasText(registro.getPuesto())) {
+                    usuarioEntePublico.setPuesto(registro.getPuesto());
+                }
+                if (usuarioEntePublico.getCategoria() == null && registro.getCategoria() != null) {
+                    usuarioEntePublico.setCategoria(registro.getCategoria());
+                }
+                if (org.springframework.util.StringUtils.hasText(usuarioEntePublico.getPuesto())
+                        && usuarioEntePublico.getCategoria() != null) {
+                    break;
+                }
+            }
+        }
+
+        return usuarioEntePublico;
     }
 
     @Override
