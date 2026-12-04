@@ -149,6 +149,49 @@ public class CuentaMaestraServiceImp implements CuentaMaestraService {
     }
 
     @Override
+    public List<NumTelefonoCuentaMaestra> obtenerTelefonosPorCuentaMaestra(
+            CuentaMaestraFiltro filtro) {
+
+        UserDetailsSesion authUser = (UserDetailsSesion) SecurityContextHolder
+                .getContext().getAuthentication().getPrincipal();
+
+        List<String> listaEstatus = resolverListaEstatus(filtro);
+
+        Long idEntePublico = filtro.getIdEntePublico();
+        String numCuentaMaestra = filtro.getNumCuentaMaestra();
+
+        if (numCuentaMaestra == null || numCuentaMaestra.trim().isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        if (authUser.isAdministradorSigtic()) {
+            return numTelefonoCuentaMaestraRepository.getTelefonosPorCuentaMaestra(
+                    idEntePublico,
+                    numCuentaMaestra,
+                    listaEstatus);
+        }
+
+        // Conserva la restricción de acceso a las dependencias autorizadas.
+        if (idEntePublico == null) {
+            return new ArrayList<>();
+        }
+
+        List<mx.gob.tabasco.cmaig.sigtic.sac.model.EntePublico> listaEntePublico =
+                entePublicoService.getEntesPublicos(authUser.getUsername());
+
+        boolean tieneAcceso = listaEntePublico.stream()
+                .anyMatch(ente -> idEntePublico.equals(ente.getIdEntePublico()));
+
+        if (!tieneAcceso) {
+            return new ArrayList<>();
+        }
+
+        return numTelefonoCuentaMaestraRepository.getTelefonosPorCuentaMaestra(
+                idEntePublico,
+                numCuentaMaestra,
+                listaEstatus);
+    }
+    @Override
     public NumTelefonoCuentaMaestra getTelefono(String numTelefono, String numCuentaMaestra) {
         NumTelefonoCuentaMaestraId id = new NumTelefonoCuentaMaestraId(numTelefono, numCuentaMaestra);
         return numTelefonoCuentaMaestraRepository.findById(id)

@@ -10,6 +10,8 @@ const baseCtaMaestraCat = '/api/catalogo/tic/catCuentaMaestra';
 
 let tablaCtaMaestraCat = null;
 let actualizarListadoCtaMaestra = true;
+let tablaCuentasDependenciaCtaMaestra = null;
+let tablaDetalleResumenCtaMaestra = null;
 
 $(document).ready(function () {
     $('#idEntePublicoCtaMaestra').select2({
@@ -499,6 +501,10 @@ function editarCuentaMaestraCat(numCuentaMaestra) {
         .catch(() => {
             offLoading(null);
             Toast.fire({icon: "error", title: "Error al cargar la cuenta maestra"});
+            if (retornoCuentasCm) {
+                retornoCuentasCm = false;
+                $('#dlgCuentasDependenciaCtaMaestra').modal('show');
+            }
         });
 }
 
@@ -620,40 +626,55 @@ async function seleccionarUsuario(idUsuario) {
     }
 }
 
+// ============================================================
+// TABLERO DE CUENTAS MAESTRAS Y VENTANAS DESPLEGABLES
+//   Pantalla 1: tablero por dependencia (Vigente / Histórico / Total)
+//   Ventana 2 : cuentas maestras de una dependencia
+//   Ventana 3 : líneas telefónicas o servicios especiales de una cuenta
+// Al cerrar una ventana se regresa a la anterior.
+// ============================================================
 let solicitudResumenCuentaMaestra;
+let solicitudCuentasDependencia;
 let solicitudDetalleCuentaMaestra;
-let tablaDetalleCuentaMaestra;
+let ultimaConsultaCuentasCm = null;   // {dependencia, estado} de la ventana 2
+let retornoCuentasCm = false;         // el formulario se abrió desde la ventana 2
+let buscandoPersonaCm = false;        // el formulario se oculta un momento al buscar responsable
+let cambiosPendientesCm = false;      // se guardó algo: la ventana 2 debe refrescarse al volver
+let resumenCargadoCm = false;
 const graficasResumenCuentaMaestra = [];
 const formatoResumenCuentaMaestra = new Intl.NumberFormat('es-MX');
 const estadosResumenCuentaMaestra = ['Vigente', 'Histórico', 'Total'];
 
-async function cargarResumenCuentaMaestra() {
-    if (!document.getElementById('resumenCuentaMaestra')) return;
-    if (solicitudResumenCuentaMaestra) solicitudResumenCuentaMaestra.abort();
-    const solicitud = new AbortController();
-    solicitudResumenCuentaMaestra = solicitud;
-    // El selector del catálogo filtra su listado. El tablero permite explorar todos los entes autorizados.
-    const estado = $('#resumenCuentaEstado').text('Cargando resumen…');
-    $('#resumenCuentaFilas').empty();
-    $('#resumenTotalCuentas, #resumenTotalLineas').text('—');
-    $('#resumenVigCuentas, #resumenNovCuentas, #resumenVigLineas, #resumenNovLineas').empty();
-    graficasResumenCuentaMaestra.splice(0).forEach(grafica => grafica.destroy());
-    $('#resumenGraficaCuentas, #resumenGraficaLineas').empty();
-
-    try {
-        const respuesta = await fetch(contexto + baseCtaMaestraCat + '/resumen', {
-            headers: headersCtaMaestraCat,
-            signal: solicitud.signal
-        });
-        if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
-        const filas = await respuesta.json();
-        if (solicitud.signal.aborted) return;
-        dibujarResumenCuentaMaestra(filas);
-        estado.text(filas.length ? '' : 'No hay registros para las dependencias disponibles.');
-    } catch (error) {
-        if (!solicitud.signal.aborted)
-            estado.text('No se pudo cargar el resumen. ' + error.message);
+// Qué columnas muestra la ventana 3 según el tipo, y qué datos trae la ficha (ojito)
+const configuracionDetalleCm = {
+    lineas: {
+        titulo: 'Líneas telefónicas',
+        tituloFicha: 'Detalle de la línea telefónica',
+        columnas: ['Número telefónico', 'Cliente', 'Unidad administrativa', 'Ubicación'],
+        indices: [0, 2, 3, 4],
+        ficha: ['Número telefónico', 'Cuenta maestra', 'Cliente', 'Unidad administrativa', 'Ubicación',
+            'Tipo de conexión', 'Alta', 'Baja', 'Estatus', 'Validación'],
+        vacio: 'No hay líneas telefónicas en esta selección.'
+    },
+    servicios: {
+        titulo: 'Servicios especiales',
+        tituloFicha: 'Detalle del servicio especial',
+        columnas: ['Núm. de lote', 'Cliente', 'Unidad administrativa', 'Ubicación'],
+        indices: [0, 2, 3, 4],
+        ficha: ['Núm. de lote', 'Cuenta maestra', 'Cliente', 'Unidad administrativa', 'Ubicación',
+            'Periodo', 'Partida', 'Artículo', 'Cantidad', 'Total', 'Estatus'],
+        vacio: 'Aún no hay servicios especiales registrados para esta cuenta maestra.'
     }
+};
+
+// ---------- Utilidades ----------
+function decodificarTextoHTML(texto) {
+    if (texto == null) return '';
+
+    const elemento = document.createElement('textarea');
+    elemento.innerHTML = texto;
+
+    return elemento.value;
 }
 
 function etiquetaEnteCuentaMaestra(fila) {
@@ -667,31 +688,152 @@ function etiquetaEnteCuentaMaestra(fila) {
     return clave && !mismoCodigo ? clave + ' - ' + nombre : nombre;
 }
 
+function destruirTablaCm(selector) {
+    if ($.fn.DataTable.isDataTable(selector)) {
+        $(selector).DataTable().destroy();
+    }
+    $(selector).find('thead, tbody').empty();
+}
+
+function opcionesTablaCm(extra) {
+    return Object.assign({
+        autoWidth: false,
+        pagingType: 'full_numbers',
+        pageLength: 10,
+        language: {url: contexto + '/include/datatables/spanish.json'}
+    }, extra || {});
+}
+
+// Paginado en la parte de arriba de la tabla (el de abajo ya lo trae DataTables).
+function enlazarPaginadoSuperior(tabla, contenedor) {
+    const nav = $('<div class="d-flex align-items-center justify-content-end gap-1 mb-2">');
+    $(contenedor).empty().append(nav);
+
+    function boton(icono, etiqueta, accion) {
+        return $('<button type="button" class="btn btn-outline-secondary btn-sm">')
+            .attr({title: etiqueta, 'aria-label': etiqueta})
+            .append($('<i aria-hidden="true">').addClass('bi ' + icono))
+            .on('click', () => tabla.page(accion).draw('page'))
+            .appendTo(nav);
+    }
+
+    const primero = boton('bi-chevron-double-left', 'Primera página', 'first');
+    const anterior = boton('bi-chevron-left', 'Página anterior', 'previous');
+    const estado = $('<span class="small text-muted px-2">').appendTo(nav);
+    const siguiente = boton('bi-chevron-right', 'Página siguiente', 'next');
+    const ultimo = boton('bi-chevron-double-right', 'Última página', 'last');
+
+    function actualizar() {
+        const info = tabla.page.info();
+        const paginas = Math.max(info.pages, 1);
+        estado.text('Página ' + (info.page + 1) + ' de ' + paginas +
+            ' (' + formatoResumenCuentaMaestra.format(info.recordsDisplay) + ' registros)');
+        primero.add(anterior).prop('disabled', info.page <= 0);
+        siguiente.add(ultimo).prop('disabled', info.page >= paginas - 1);
+    }
+
+    tabla.on('draw', actualizar);
+    actualizar();
+}
+
+// ============================================================
+// PANTALLA 1: tablero
+// ============================================================
+async function cargarResumenCuentaMaestra() {
+    if (!document.getElementById('resumenCuentaMaestra')) return;
+
+    // Si ya se había cargado y se vuelve a cargar, es porque se guardó algo
+    if (resumenCargadoCm) cambiosPendientesCm = true;
+    resumenCargadoCm = true;
+
+    if (solicitudResumenCuentaMaestra) solicitudResumenCuentaMaestra.abort();
+
+    const solicitud = new AbortController();
+    solicitudResumenCuentaMaestra = solicitud;
+
+    const estado = $('#resumenCuentaEstado').text('Cargando resumen…');
+
+    $('#resumenCuentaFilas').empty();
+    $('#resumenTotalCuentas, #resumenTotalLineas').text('—');
+    $('#resumenVigCuentas, #resumenNovCuentas, #resumenVigLineas, #resumenNovLineas').empty();
+
+    graficasResumenCuentaMaestra.splice(0).forEach(grafica => grafica.destroy());
+    $('#resumenGraficaCuentas').empty();
+
+    try {
+        const respuesta = await fetch(contexto + baseCtaMaestraCat + '/resumen', {
+            headers: headersCtaMaestraCat,
+            signal: solicitud.signal
+        });
+
+        if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
+
+        const filas = await respuesta.json();
+
+        if (solicitud.signal.aborted) return;
+
+        dibujarResumenCuentaMaestra(filas);
+        estado.text(filas.length ? '' : 'No hay registros para las dependencias disponibles.');
+
+    } catch (error) {
+        if (!solicitud.signal.aborted) {
+            estado.text('No se pudo cargar el resumen. ' + error.message);
+        }
+    }
+}
+
 function dibujarResumenCuentaMaestra(filas) {
     const formato = formatoResumenCuentaMaestra;
     const tbody = $('#resumenCuentaFilas');
-    const totales = [0, 0, 0, 0, 0, 0];
+    const totales = [0, 0, 0];
+    const totalesLineas = [0, 0];
+
+    tbody.empty();
+
+    if (!Array.isArray(filas)) {
+        throw new Error('El servidor no devolvió un resumen válido.');
+    }
+
+    // Normalizar cantidades para evitar concatenaciones o valores NaN.
     const dependencias = filas.map(fila => {
-        const valores = [
-            fila.cuentasVigentes, fila.cuentasHistoricas, fila.cuentasVigentes + fila.cuentasHistoricas,
-            fila.lineasVigentes, fila.lineasHistoricas, fila.lineasVigentes + fila.lineasHistoricas
-        ];
-        valores.forEach((valor, indice) => { totales[indice] += valor; });
+        const vigentes = Number(fila.cuentasVigentes) || 0;
+        const historicas = Number(fila.cuentasHistoricas) || 0;
+
+        const valores = [vigentes, historicas, vigentes + historicas];
+
+        valores.forEach((valor, indice) => {
+            totales[indice] += valor;
+        });
+        totalesLineas[0] += Number(fila.lineasVigentes) || 0;
+        totalesLineas[1] += Number(fila.lineasHistoricas) || 0;
+
         return {fila, valores};
     });
 
     const grupos = new Map();
+
     for (const ente of dependencias) {
-        const grupo = ente.fila.grupoEnte?.trim();
-        const tipo = ente.fila.tipoEnte?.trim();
+        const grupo = String(ente.fila.grupoEnte || '').trim();
+        const tipo = String(ente.fila.tipoEnte || '').trim();
         const ejecutivo = grupo === 'Poder Ejecutivo';
-        const nombre = ejecutivo ? grupo : tipo || grupo || 'Sin clasificación';
-        if (!grupos.has(nombre)) grupos.set(nombre, {entes: [], tipos: new Map()});
+        const nombre = ejecutivo
+            ? grupo
+            : tipo || grupo || 'Sin clasificación';
+
+        if (!grupos.has(nombre)) {
+            grupos.set(nombre, {entes: [], tipos: new Map()});
+        }
+
         const nodo = grupos.get(nombre);
         nodo.entes.push(ente);
+
         if (ejecutivo) {
             const categoria = tipo || 'Sin tipo de ente público';
-            if (!nodo.tipos.has(categoria)) nodo.tipos.set(categoria, []);
+
+            if (!nodo.tipos.has(categoria)) {
+                nodo.tipos.set(categoria, []);
+            }
+
             nodo.tipos.get(categoria).push(ente);
         }
     }
@@ -700,136 +842,358 @@ function dibujarResumenCuentaMaestra(filas) {
         return entes.reduce((suma, ente) => suma + ente.valores[indice], 0);
     }
 
-    function agregarGrupo(nombre, entes, anidado) {
-        const renglon = $('<tr class="fw-bold border-success">').prop('hidden', anidado).appendTo(tbody);
+    // Encabezados de grupo. nivel 1 = grupo principal, nivel 2 = categoría dentro de un grupo.
+    function agregarGrupo(nombre, entes, nivel) {
+        const renglon = $('<tr class="fw-bold">')
+            .addClass('nivel-' + nivel)
+            .prop('hidden', nivel > 1)
+            .appendTo(tbody);
+
         const titulo = nombre + ' (' + entes.length + ')';
+
         const boton = $('<button type="button" class="btn btn-link text-start text-decoration-none p-0">')
-            .attr('aria-expanded', 'false').text('▸ ' + titulo);
-        $('<th scope="row">').toggleClass('ps-3', anidado).append(boton).appendTo(renglon);
+            .attr('aria-expanded', 'false')
+            .text('▸ ' + titulo);
+
+        $('<th scope="row">').append(boton).appendTo(renglon);
+
         totales.forEach((_, indice) => {
-            $('<td class="text-center">').text(formato.format(subtotal(entes, indice))).appendTo(renglon);
+            $('<td class="text-center">')
+                .text(formato.format(subtotal(entes, indice)))
+                .appendTo(renglon);
         });
-        $('<td class="text-center text-muted">').text('No disponible').appendTo(renglon);
+
         const hijos = [];
+
         function cambiarExpansion(expandido) {
-            boton.attr('aria-expanded', String(expandido)).text((expandido ? '▾ ' : '▸ ') + titulo);
-            for (const hijo of hijos) {
+            boton
+                .attr('aria-expanded', String(expandido))
+                .text((expandido ? '▾ ' : '▸ ') + titulo);
+
+            hijos.forEach(hijo => {
                 hijo.renglon.hidden = !expandido;
-                if (!expandido) hijo.cambiarExpansion(false);
-            }
+
+                if (!expandido) {
+                    hijo.cambiarExpansion(false);
+                }
+            });
         }
-        boton.on('click', () => cambiarExpansion(boton.attr('aria-expanded') !== 'true'));
+
+        boton.on('click', function () {
+            cambiarExpansion(boton.attr('aria-expanded') !== 'true');
+        });
+
         return {renglon: renglon[0], hijos, cambiarExpansion};
     }
 
-    function agregarEnte({fila, valores}, anidado) {
-        const etiquetaEnte = etiquetaEnteCuentaMaestra(fila);
-        const renglon = $('<tr>').prop('hidden', true).appendTo(tbody);
-        const desplegar = $('<button type="button" class="btn btn-link text-start text-decoration-none p-0">')
-            .attr({'aria-expanded': 'false', title: fila.dependencia}).text('▸ ' + etiquetaEnte);
-        $('<th scope="row" class="fw-normal">').addClass(anidado ? 'ps-5' : 'ps-4').append(desplegar).appendTo(renglon);
+    // Cada dependencia es una fila final: sus cantidades se abren con un clic.
+    function agregarEnte(ente, nivel) {
+        const fila = ente.fila;
+        const valores = ente.valores;
+        const etiqueta = etiquetaEnteCuentaMaestra(fila);
 
-        function agregarConteo(destino, valor, indice) {
-            const celda = $('<td class="text-center">').appendTo(destino);
-            if (valor === 0) {
+        const renglon = $('<tr>')
+            .addClass('nivel-' + nivel)
+            .prop('hidden', true)
+            .appendTo(tbody);
+
+        $('<th scope="row" class="fw-normal">')
+            .append($('<span>').attr('title', fila.dependencia || etiqueta).text(etiqueta))
+            .appendTo(renglon);
+
+        valores.forEach((valor, indice) => {
+            const celda = $('<td class="text-center">').appendTo(renglon);
+
+            // Las cuentas con cero registros no se pueden abrir
+            if (valor <= 0) {
                 celda.text('0');
                 return;
             }
-            const tipo = indice < 3 ? 'cuentas' : 'lineas';
-            const estado = indice % 3;
-            const etiqueta = tipo === 'cuentas' ? 'cuentas maestras' : 'líneas telefónicas';
+
             $('<button type="button" class="btn btn-link p-0 fw-bold text-decoration-none">')
                 .text(formato.format(valor))
-                .attr('aria-label', formato.format(valor) + ' ' + etiqueta + ', ' +
-                    estadosResumenCuentaMaestra[estado] + ', ' + fila.dependencia)
-                .on('click', () => abrirDetalleResumenCuentaMaestra(fila, tipo, estado))
+                .attr('aria-label',
+                    formato.format(valor) + ' cuentas maestras, ' +
+                    estadosResumenCuentaMaestra[indice] + ', ' + fila.dependencia)
+                .on('click', function () {
+                    abrirCuentasPorDependencia(fila, indice);
+                })
                 .appendTo(celda);
-        }
-
-        valores.forEach((valor, indice) => agregarConteo(renglon, valor, indice));
-        $('<td class="text-center text-muted">').text('No disponible').appendTo(renglon);
-
-        const categorias = ['Cuentas maestras', 'Líneas telefónicas'].map((titulo, tipo) => {
-            const categoria = $('<tr class="table-light">').prop('hidden', true).appendTo(tbody);
-            $('<th scope="row" class="ps-5 fw-normal">').text(titulo).appendTo(categoria);
-            valores.forEach((valor, indice) => {
-                if (Math.floor(indice / 3) === tipo) agregarConteo(categoria, valor, indice);
-                else $('<td>').appendTo(categoria);
-            });
-            $('<td>').appendTo(categoria);
-            return categoria[0];
         });
-        function cambiarExpansion(expandido) {
-            desplegar.attr('aria-expanded', String(expandido))
-                .text((expandido ? '▾ ' : '▸ ') + etiquetaEnte);
-            categorias.forEach(categoria => { categoria.hidden = !expandido; });
-        }
-        desplegar.on('click', () => cambiarExpansion(desplegar.attr('aria-expanded') !== 'true'));
-        return {renglon: renglon[0], cambiarExpansion};
+
+        return {renglon: renglon[0], cambiarExpansion: function () {}};
     }
 
+    // Ordenar grupos: Poder Ejecutivo primero.
     const orden = [...grupos.entries()].sort(([a], [b]) =>
-        a === 'Poder Ejecutivo' ? -1 : b === 'Poder Ejecutivo' ? 1 : a.localeCompare(b, 'es'));
+        a === 'Poder Ejecutivo' ? -1 :
+            b === 'Poder Ejecutivo' ? 1 :
+                a.localeCompare(b, 'es')
+    );
+
+    // Árbol: grupo -> (categoría) -> dependencia
     for (const [nombre, grupo] of orden) {
-        const padre = agregarGrupo(nombre, grupo.entes, false);
-        if (grupo.tipos.size) {
+        const padre = agregarGrupo(nombre, grupo.entes, 1);
+
+        if (grupo.tipos.size > 0) {
             for (const [tipo, entes] of grupo.tipos) {
-                const categoria = agregarGrupo(tipo, entes, true);
+                const categoria = agregarGrupo(tipo, entes, 2);
+
                 padre.hijos.push(categoria);
-                categoria.hijos.push(...entes.map(ente => agregarEnte(ente, true)));
+                categoria.hijos.push(...entes.map(ente => agregarEnte(ente, 3)));
             }
         } else {
-            padre.hijos.push(...grupo.entes.map(ente => agregarEnte(ente, false)));
+            padre.hijos.push(...grupo.entes.map(ente => agregarEnte(ente, 2)));
         }
     }
 
-    [['Cuentas', 0], ['Lineas', 3]].forEach(([tipo, indice]) => {
-        $('#resumenTotal' + tipo).text(formato.format(totales[indice + 2]));
-        $('#resumenVig' + tipo).text(formato.format(totales[indice]) + ' vigentes');
-        $('#resumenNov' + tipo).text(formato.format(totales[indice + 1]) + ' históricos');
-        const destino = document.getElementById('resumenGrafica' + tipo);
-        const conRegistros = orden.map(([nombre, grupo]) => ({
-            nombre, total: subtotal(grupo.entes, indice + 2)
-        })).filter(grupo => grupo.total > 0);
-        if (!conRegistros.length) {
-            destino.textContent = 'Sin registros';
-            return;
+    // Tarjetas con los totales generales.
+    $('#resumenTotalCuentas').text(formato.format(totales[2]));
+    $('#resumenVigCuentas').text(formato.format(totales[0]) + ' vigentes');
+    $('#resumenNovCuentas').text(formato.format(totales[1]) + ' históricos');
+
+    $('#resumenTotalLineas').text(formato.format(totalesLineas[0] + totalesLineas[1]));
+    $('#resumenVigLineas').text(formato.format(totalesLineas[0]) + ' vigentes');
+    $('#resumenNovLineas').text(formato.format(totalesLineas[1]) + ' históricos');
+
+    // Gráfica de cuentas maestras por grupo.
+    const destino = document.getElementById('resumenGraficaCuentas');
+
+    if (!destino) {
+        return;
+    }
+
+    const conRegistros = orden.map(([nombre, grupo]) => ({
+        nombre,
+        total: subtotal(grupo.entes, 2)
+    })).filter(grupo => grupo.total > 0);
+
+    if (!conRegistros.length) {
+        destino.textContent = 'Sin registros';
+        return;
+    }
+
+    if (typeof ApexCharts === 'undefined') {
+        destino.textContent = 'Gráfica no disponible';
+        return;
+    }
+
+    const grafica = new ApexCharts(destino, {
+        chart: {type: 'donut', height: 260},
+        series: conRegistros.map(grupo => grupo.total),
+        labels: conRegistros.map(grupo => grupo.nombre),
+        dataLabels: {enabled: false},
+        legend: {
+            position: conRegistros.length > 8 ? 'bottom' : 'right',
+            height: 100
+        },
+        tooltip: {
+            y: {formatter: valor => formato.format(valor)}
         }
-        if (typeof ApexCharts === 'undefined') {
-            destino.textContent = 'Gráfica no disponible';
-            return;
-        }
-        const grafica = new ApexCharts(destino, {
-            chart: {type: 'donut', height: 260},
-            series: conRegistros.map(grupo => grupo.total),
-            labels: conRegistros.map(grupo => grupo.nombre),
-            dataLabels: {enabled: false},
-            legend: {position: conRegistros.length > 8 ? 'bottom' : 'right', height: 100},
-            tooltip: {y: {formatter: valor => formato.format(valor)}}
+    });
+
+    graficasResumenCuentaMaestra.push(grafica);
+    grafica.render();
+}
+
+// ============================================================
+// VENTANA 2: cuentas maestras de una dependencia
+// estado: 0 = vigentes, 1 = históricas, 2 = total
+// ============================================================
+function cuentaCoincideConEstado(fila, estado) {
+    if (estado === 0) return fila.estatus === 'VIG';
+    if (estado === 1) return fila.estatus === 'HIS' || fila.estatus === 'NOV';
+    return true;
+}
+
+async function abrirCuentasPorDependencia(dependencia, estado) {
+    if (!dependencia) return;
+
+    estado = Number.isInteger(estado) ? estado : 2;
+    ultimaConsultaCuentasCm = {dependencia, estado};
+    cambiosPendientesCm = false;
+
+    $('#tituloCuentasDependenciaCtaMaestra').text('Cuentas maestras');
+    $('#dependenciaCuentasCtaMaestra').text(decodificarTextoHTML(dependencia.dependencia));
+    $('#estatusCuentasCtaMaestra').text(estadosResumenCuentaMaestra[estado]);
+    $('#paginadoSuperiorCuentasCtaMaestra').empty();
+    destruirTablaCm('#tablaCuentasDependenciaCtaMaestra');
+    tablaCuentasDependenciaCtaMaestra = null;
+
+    $('#estadoCuentasDependenciaCtaMaestra').text('Cargando cuentas maestras…');
+    $('#dlgCuentasDependenciaCtaMaestra').modal('show');
+
+    await cargarCuentasDependenciaCm(dependencia, estado);
+}
+
+async function cargarCuentasDependenciaCm(dependencia, estado) {
+    const tabla = $('#tablaCuentasDependenciaCtaMaestra');
+    const mensaje = $('#estadoCuentasDependenciaCtaMaestra');
+
+    if (solicitudCuentasDependencia) solicitudCuentasDependencia.abort();
+    const solicitud = new AbortController();
+    solicitudCuentasDependencia = solicitud;
+
+    const sinDependencia = dependencia.idDependencia == null;
+    const url = contexto + baseCtaMaestraCat + '/resumen/cuentas?' +
+        (sinDependencia
+            ? 'sinDependencia=true'
+            : 'idEntePublico=' + encodeURIComponent(dependencia.idDependencia));
+
+    try {
+        const respuesta = await fetch(url, {
+            method: 'POST',
+            headers: headersCtaMaestraCat,
+            signal: solicitud.signal
         });
-        graficasResumenCuentaMaestra.push(grafica);
-        grafica.render();
+
+        if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
+
+        const resultado = await respuesta.json();
+        if (solicitud.signal.aborted) return;
+
+        // Solo las cuentas del apartado que se abrió (vigentes, históricas o total)
+        const filas = (resultado.aaData || []).filter(fila => cuentaCoincideConEstado(fila, estado));
+
+        destruirTablaCm('#tablaCuentasDependenciaCtaMaestra');
+        tablaCuentasDependenciaCtaMaestra = null;
+
+        $('#estatusCuentasCtaMaestra').text(
+            estadosResumenCuentaMaestra[estado] + ': ' + formatoResumenCuentaMaestra.format(filas.length) +
+            (filas.length === 1 ? ' cuenta maestra' : ' cuentas maestras'));
+
+        const thead = tabla.find('thead');
+        const tbody = tabla.find('tbody');
+
+        const encabezado = $('<tr>').appendTo(thead);
+        ['Cuenta maestra', 'Unidad administrativa', 'Responsable', 'Ubicación', 'RFC del cliente',
+            'Líneas telefónicas', 'Servicios especiales'].forEach(titulo => {
+            $('<th scope="col">').text(titulo).appendTo(encabezado);
+        });
+
+        for (const fila of filas) {
+            const renglon = $('<tr>').appendTo(tbody);
+
+            // 1. Cuenta maestra: al hacer clic se abre su información
+            const botonCuenta = $('<button type="button" class="btn btn-link p-0 fw-bold text-decoration-none">')
+                .text(decodificarTextoHTML(fila.numero))
+                .attr('title', 'Ver información de la cuenta maestra');
+
+            botonCuenta.on('click', () => {
+                retornoCuentasCm = true;
+                $('#dlgCuentasDependenciaCtaMaestra')
+                    .one('hidden.bs.modal', () => editarCuentaMaestraCat(fila.numero))
+                    .modal('hide');
+            });
+
+            $('<td>').append(botonCuenta).appendTo(renglon);
+
+            // 2. Unidad administrativa
+            $('<td>').text(decodificarTextoHTML(fila.unidadAdministrativa) || 'No disponible').appendTo(renglon);
+
+            // 3. Responsable
+            $('<td>').text(fila.curpResponsable
+                ? 'CURP: ' + decodificarTextoHTML(fila.curpResponsable)
+                : 'No disponible').appendTo(renglon);
+
+            // 4. Ubicación y referencia
+            const ubicacion = [
+                decodificarTextoHTML(fila.ubicacion),
+                decodificarTextoHTML(fila.referencia)
+            ].filter(Boolean).join(' - ');
+            $('<td>').text(ubicacion || 'No disponible').appendTo(renglon);
+
+            // 5. RFC del cliente
+            $('<td>').text(decodificarTextoHTML(fila.rfc) || 'No disponible').appendTo(renglon);
+
+            // 6 y 7. Cantidades de líneas telefónicas y de servicios especiales
+            agregarCeldaConteosCm(renglon, dependencia, fila, 'lineas', [
+                Number(fila.lineasVigentes) || 0,
+                Number(fila.lineasHistoricas) || 0,
+                Number(fila.lineasTotal) || 0
+            ]);
+            agregarCeldaConteosCm(renglon, dependencia, fila, 'servicios', [
+                Number(fila.serviciosVigentes) || 0,
+                Number(fila.serviciosHistoricos) || 0,
+                Number(fila.serviciosTotal) || 0
+            ]);
+        }
+
+        tablaCuentasDependenciaCtaMaestra = new DataTable('#tablaCuentasDependenciaCtaMaestra', opcionesTablaCm({
+            columnDefs: [{targets: [5, 6], className: 'text-center'}]
+        }));
+        enlazarPaginadoSuperior(tablaCuentasDependenciaCtaMaestra, '#paginadoSuperiorCuentasCtaMaestra');
+
+        mensaje.empty();
+
+    } catch (error) {
+        if (!solicitud.signal.aborted) {
+            mensaje.text('No se pudieron cargar las cuentas maestras. ' + error.message);
+        }
+    }
+}
+
+// Celda con Vigentes / Históricos / Total. Cada cantidad mayor a cero abre la ventana 3.
+function agregarCeldaConteosCm(renglon, dependencia, fila, tipo, valores) {
+    const celda = $('<td class="text-center align-middle">')
+        .attr('data-order', valores[2])
+        .appendTo(renglon);
+
+    const lista = $('<div class="d-flex flex-column gap-1 align-items-center">').appendTo(celda);
+    const titulos = ['Vigentes', 'Históricos', 'Total'];
+
+    valores.forEach((valor, indice) => {
+        const grupo = $('<div class="d-flex align-items-center justify-content-between gap-2 conteo-cm">')
+            .appendTo(lista);
+
+        $('<small class="text-muted">').text(titulos[indice] + ':').appendTo(grupo);
+
+        if (valor <= 0) {
+            $('<span class="fw-bold text-secondary">').text('0').appendTo(grupo);
+            return;
+        }
+
+        $('<button type="button" class="btn btn-link p-0 fw-bold">')
+            .text(formatoResumenCuentaMaestra.format(valor))
+            .on('click', () => {
+                // La ventana 2 se oculta (sin perder su tabla) y se abre la 3
+                $('#dlgCuentasDependenciaCtaMaestra')
+                    .one('hidden.bs.modal', () => {
+                        abrirDetalleResumenCuentaMaestra(dependencia, tipo, indice, fila.numero);
+                    })
+                    .modal('hide');
+            })
+            .appendTo(grupo);
     });
 }
 
-function mostrarFichaLineaCuentaMaestra(fila, encabezados, filtro, origen) {
+// ============================================================
+// VENTANA 3: líneas telefónicas o servicios especiales de una cuenta
+// tipo: 'lineas' | 'servicios'    estado: 0 vigentes, 1 históricos, 2 total
+// ============================================================
+function mostrarFichaDetalleCm(fila, configuracion, filtro, origen) {
     const datos = $('#datosFichaLineaCtaMaestra').empty();
-    encabezados.forEach((titulo, indice) => {
+    configuracion.ficha.forEach((titulo, indice) => {
+        const valor = fila.datos[indice];
         $('<dt class="col-sm-5">').text(titulo).appendTo(datos);
-        $('<dd class="col-sm-7">').text(fila.datos[indice] || '—').appendTo(datos);
+        $('<dd class="col-sm-7">').text(valor == null || valor === '' ? '—' : valor).appendTo(datos);
     });
 
-    const lista = $('#listaDetalleResumenCtaMaestra');
+    $('#tituloFichaLineaCtaMaestra').text(configuracion.tituloFicha);
+
+    const lista = $('#listaLineasCuentaMaestra');
     const ficha = $('#fichaLineaResumenCtaMaestra');
     lista.prop('hidden', true);
     ficha.prop('hidden', false);
     $('#tituloFichaLineaCtaMaestra').trigger('focus');
+
     $('#btnVolverLineasCtaMaestra').off('click.fichaLinea').on('click.fichaLinea', function () {
         ficha.prop('hidden', true);
         lista.prop('hidden', false);
-        tablaDetalleCuentaMaestra.columns.adjust();
+        if (tablaDetalleResumenCtaMaestra) tablaDetalleResumenCtaMaestra.columns.adjust();
         origen.trigger('focus');
     });
+
     $('#btnEditarFichaLineaCtaMaestra').prop('hidden', !fila.editar)
         .off('click.fichaLinea').on('click.fichaLinea', function () {
             try {
@@ -838,39 +1202,41 @@ function mostrarFichaLineaCuentaMaestra(fila, encabezados, filtro, origen) {
                 }));
                 window.location.assign(this.dataset.url);
             } catch (error) {
-                $('#estadoDetalleResumenCtaMaestra').text('No se pudo abrir el editor de la línea.');
+                $('#estadoLineasCuentaMaestra').text('No se pudo abrir el editor de la línea.');
             }
         });
 }
 
-async function abrirDetalleResumenCuentaMaestra(dependencia, tipo, estado) {
+async function abrirDetalleResumenCuentaMaestra(dependencia, tipo, estado, numCuentaMaestra) {
+    const configuracion = configuracionDetalleCm[tipo];
+    if (!configuracion) return;
+
     if (solicitudDetalleCuentaMaestra) solicitudDetalleCuentaMaestra.abort();
     const solicitud = new AbortController();
     solicitudDetalleCuentaMaestra = solicitud;
-    const modal = $('#dlgDetalleResumenCtaMaestra');
+
+    const modal = $('#dlgLineasCuentaMaestra');
+    const tabla = $('#tablaLineasCuentaMaestra');
+    const mensaje = $('#estadoLineasCuentaMaestra').text('Cargando registros…');
+
     $('#fichaLineaResumenCtaMaestra').prop('hidden', true);
-    $('#listaDetalleResumenCtaMaestra').prop('hidden', false);
-    const tabla = $('#tablaDetalleResumenCtaMaestra');
-    const mensaje = $('#estadoDetalleResumenCtaMaestra').text('Cargando registros…');
-    if (tablaDetalleCuentaMaestra) {
-        tablaDetalleCuentaMaestra.destroy();
-        tablaDetalleCuentaMaestra = null;
-    }
-    tabla.find('thead, tbody').empty();
-    const cuentas = tipo === 'cuentas';
-    const encabezados = cuentas
-        ? ['Número de cuenta', 'Cliente', 'RFC', 'Unidad administrativa', 'Estatus']
-        : ['Número telefónico', 'Cuenta maestra', 'Unidad administrativa', 'Tipo de conexión',
-            'Alta', 'Baja', 'Estatus', 'Validación'];
+    $('#listaLineasCuentaMaestra').prop('hidden', false);
+    $('#paginadoSuperiorLineasCtaMaestra').empty();
+    destruirTablaCm('#tablaLineasCuentaMaestra');
+    tablaDetalleResumenCtaMaestra = null;
+
     const filtro = {
         idEntePublico: dependencia.idDependencia,
         isVigente: estado !== 1,
-        isHistorico: estado !== 0
+        isHistorico: estado !== 0,
+        numCuentaMaestra: numCuentaMaestra
     };
-    $('#tituloDetalleResumenCtaMaestra').text(cuentas ? 'Cuentas maestras' : 'Líneas telefónicas');
-    $('#dependenciaDetalleResumenCtaMaestra').text(dependencia.dependencia);
-    $('#estatusDetalleResumenCtaMaestra').text(estadosResumenCuentaMaestra[estado]);
-    modal.off('hide.bs.modal.detalleResumen').one('hide.bs.modal.detalleResumen', () => solicitud.abort());
+
+    $('#tituloLineasCuentaMaestra').text(configuracion.titulo);
+    $('#dependenciaLineasCtaMaestra').text(decodificarTextoHTML(dependencia.dependencia));
+    $('#numeroCuentaLineasCtaMaestra').text(numCuentaMaestra);
+    $('#estatusLineasCtaMaestra').text(estadosResumenCuentaMaestra[estado]);
+
     modal.modal('show');
 
     try {
@@ -880,37 +1246,87 @@ async function abrirDetalleResumenCuentaMaestra(dependencia, tipo, estado) {
             body: JSON.stringify(filtro),
             signal: solicitud.signal
         });
+
         if (!respuesta.ok) throw new Error('HTTP ' + respuesta.status);
+
         const filas = await respuesta.json();
         if (solicitud.signal.aborted) return;
+
         const cabecera = $('<tr>').appendTo(tabla.find('thead'));
-        [...encabezados, 'Acción'].forEach(titulo => $('<th scope="col">').text(titulo).appendTo(cabecera));
+        [...configuracion.columnas, 'Acción'].forEach(titulo => {
+            $('<th scope="col">').text(titulo).appendTo(cabecera);
+        });
+
         for (const fila of filas) {
             const renglon = $('<tr>').appendTo(tabla.find('tbody'));
-            fila.datos.forEach(valor => $('<td>').text(valor == null ? '' : valor).appendTo(renglon));
-            const accion = $('<td>').appendTo(renglon);
-            if (!cuentas) {
-                const boton = $('<button type="button" class="btn btn-success btn-sm">')
-                    .attr({'aria-label': 'Ver datos de la línea ' + fila.numero, title: 'Ver datos'})
-                    .append($('<i class="bi bi-eye" aria-hidden="true">')).appendTo(accion);
-                boton.on('click', () => mostrarFichaLineaCuentaMaestra(fila, encabezados, filtro, boton));
-            } else if (fila.editar) {
-                const boton = $('<button type="button" class="btn btn-success btn-sm" aria-label="Editar" title="Editar">')
-                    .append($('<i class="bi bi-pencil-square" aria-hidden="true">')).appendTo(accion);
-                boton.on('click', () => {
-                    modal.one('hidden.bs.modal', () => editarCuentaMaestraCat(fila.numero)).modal('hide');
-                });
-            }
+
+            configuracion.indices.forEach(indice => {
+                const valor = fila.datos[indice];
+                $('<td>').text(valor == null || valor === '' ? 'No disponible' : valor).appendTo(renglon);
+            });
+
+            const accion = $('<td class="text-center">').appendTo(renglon);
+            const boton = $('<button type="button" class="btn btn-success btn-sm">')
+                .attr({'aria-label': 'Ver datos de ' + fila.numero, title: 'Ver datos'})
+                .append($('<i class="bi bi-eye" aria-hidden="true">'))
+                .appendTo(accion);
+            boton.on('click', () => mostrarFichaDetalleCm(fila, configuracion, filtro, boton));
         }
-        tablaDetalleCuentaMaestra = new DataTable('#tablaDetalleResumenCtaMaestra', {
-            autoWidth: false,
-            pagingType: 'full_numbers',
-            columnDefs: [{targets: -1, orderable: false}],
-            language: {url: contexto + '/include/datatables/spanish.json'}
-        });
+
+        tablaDetalleResumenCtaMaestra = new DataTable('#tablaLineasCuentaMaestra', opcionesTablaCm({
+            columnDefs: [{targets: -1, orderable: false, searchable: false}],
+            language: {
+                url: contexto + '/include/datatables/spanish.json',
+                emptyTable: configuracion.vacio,
+                zeroRecords: 'No se encontraron registros con ese dato'
+            }
+        }));
+        enlazarPaginadoSuperior(tablaDetalleResumenCtaMaestra, '#paginadoSuperiorLineasCtaMaestra');
+
         mensaje.empty();
     } catch (error) {
         if (!solicitud.signal.aborted)
             mensaje.text('No se pudo cargar el detalle. ' + error.message);
     }
 }
+
+// ============================================================
+// Regreso entre ventanas: al cerrar una se vuelve a la anterior
+// ============================================================
+$(function () {
+    const ventanaCuentas = $('#dlgCuentasDependenciaCtaMaestra');
+    const ventanaDetalle = $('#dlgLineasCuentaMaestra');
+    const ventanaFormulario = $('#dlgModalFormCtaMaestra');
+
+    // Ventana 3 -> vuelve a la ventana 2 (con su tabla, búsqueda y página como estaban)
+    ventanaDetalle.on('hidden.bs.modal', function () {
+        if (solicitudDetalleCuentaMaestra) solicitudDetalleCuentaMaestra.abort();
+        ventanaCuentas.modal('show');
+    });
+
+    ventanaCuentas.on('shown.bs.modal', function () {
+        if (tablaCuentasDependenciaCtaMaestra) tablaCuentasDependenciaCtaMaestra.columns.adjust();
+    });
+    ventanaDetalle.on('shown.bs.modal', function () {
+        if (tablaDetalleResumenCtaMaestra) tablaDetalleResumenCtaMaestra.columns.adjust();
+    });
+
+    // Información de la cuenta maestra (formulario) -> vuelve a la ventana 2
+    $('#idBtnBuscarPersonaCtaMaestra').on('click', function () {
+        buscandoPersonaCm = true;   // el formulario solo se oculta un momento
+    });
+    ventanaFormulario.on('shown.bs.modal', function () {
+        buscandoPersonaCm = false;
+    });
+    ventanaFormulario.on('hidden.bs.modal', function () {
+        if (buscandoPersonaCm || !retornoCuentasCm) return;
+        retornoCuentasCm = false;
+        ventanaCuentas.modal('show');
+
+        // Si se guardó un cambio, la lista de la ventana 2 se vuelve a cargar
+        if (cambiosPendientesCm && ultimaConsultaCuentasCm) {
+            cambiosPendientesCm = false;
+            cargarCuentasDependenciaCm(ultimaConsultaCuentasCm.dependencia, ultimaConsultaCuentasCm.estado);
+        }
+    });
+});

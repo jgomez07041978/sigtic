@@ -9,6 +9,31 @@
     <link th:href="@{/include/vakata-jstree-8c1bcc8/dist/themes/default/style.css}" rel="stylesheet">
 
     <link th:href="@{/include/apexcharts-bundle/dist/apexcharts.css}" rel="stylesheet">
+    <style>
+        /* ===== Tablero de cuentas maestras: jerarquía clara al desplegar ===== */
+        .tabla-resumen-cm > tbody > tr > * { vertical-align: middle; }
+        .tabla-resumen-cm > tbody > tr.nivel-1 > * { background-color: #d9ebe2; border-left: 0; font-size: 1.02rem; }
+        .tabla-resumen-cm > tbody > tr.nivel-1 > th { border-left: 6px solid #198754; padding-left: .75rem; }
+        .tabla-resumen-cm > tbody > tr.nivel-2 > * { background-color: #edf6f1; }
+        .tabla-resumen-cm > tbody > tr.nivel-2 > th { border-left: 6px solid #6bb98f; padding-left: 2rem; }
+        .tabla-resumen-cm > tbody > tr.nivel-3 > * { background-color: #ffffff; }
+        .tabla-resumen-cm > tbody > tr.nivel-3 > th { border-left: 6px solid #bcdccb; padding-left: 3.5rem; font-weight: 400; }
+        .tabla-resumen-cm .btn-link { color: #0d5c9e; }
+
+        /* ===== Ventanas desplegables: encabezados de tabla con el verde del sistema ===== */
+        .tabla-cm-modal > thead > tr > th {
+            --bs-table-bg: #d1e7dd;
+            --bs-table-accent-bg: transparent;
+            background-color: #d1e7dd !important;
+            color: #0f5132;
+            border-bottom: 2px solid #a3cfbb;
+            vertical-align: middle;
+        }
+        .modal-header-cm { background-color: #edf6f1; border-bottom: 2px solid #a3cfbb; }
+        .modal-header-cm .modal-title { color: #0f5132; font-weight: 600; }
+        .resumen-cabecera-cm { border-left: 6px solid #198754; }
+        .conteo-cm { min-width: 7.5rem; }
+    </style>
 </head>
 <body>
 
@@ -54,38 +79,25 @@
                         </div></div>
                     </div>
                     <div class="col-xl-9">
-                        <div class="row">
-                            <div class="col-lg-6">
-                                <div class="card"><div class="card-body">
-                                    <h3 class="card-title">Cuentas maestras por dependencia</h3>
-                                    <div id="resumenGraficaCuentas"></div>
-                                </div></div>
-                            </div>
-                            <div class="col-lg-6">
-                                <div class="card"><div class="card-body">
-                                    <h3 class="card-title">Líneas telefónicas por dependencia</h3>
-                                    <div id="resumenGraficaLineas"></div>
-                                </div></div>
-                            </div>
-                        </div>
+                        <div class="card"><div class="card-body">
+                            <h3 class="card-title">Cuentas maestras por dependencia</h3>
+                            <div id="resumenGraficaCuentas"></div>
+                        </div></div>
                         <div class="card"><div class="card-body">
                             <h3 class="card-title">Conteos por dependencia</h3>
                             <div class="table-responsive">
-                                <table class="table table-hover align-middle">
+                                <table class="table align-middle tabla-resumen-cm">
                                     <thead class="text-center">
                                     <tr>
-                                        <th rowspan="2" scope="col" class="text-start">    </th>
-                                        <th colspan="3" scope="colgroup" class="table-success">Cuentas maestras</th>
-                                        <th colspan="3" scope="colgroup" class="table-warning">Líneas telefónicas</th>
-                                        <th rowspan="2" scope="col">Servicios especiales</th>
+                                        <th rowspan="2" scope="col" class="text-start"></th>
+                                        <th colspan="3" scope="colgroup" class="table-success">
+                                            Cuentas maestras
+                                        </th>
                                     </tr>
                                     <tr>
                                         <th scope="col" class="table-success">Vigente</th>
                                         <th scope="col" class="table-success">Histórico</th>
                                         <th scope="col" class="table-success">Total</th>
-                                        <th scope="col" class="table-warning">Vigente</th>
-                                        <th scope="col" class="table-warning">Histórico</th>
-                                        <th scope="col" class="table-warning">Total</th>
                                     </tr>
                                     </thead>
                                     <tbody id="resumenCuentaFilas"></tbody>
@@ -429,44 +441,140 @@
         </div>
     </div>
 
-    <div th:if="${activeConsultar}" class="modal fade" id="dlgDetalleResumenCtaMaestra"
-         tabindex="-1" aria-labelledby="tituloDetalleResumenCtaMaestra" aria-hidden="true">
+
+    <!-- VENTANA 2: CUENTAS MAESTRAS DE UNA DEPENDENCIA -->
+    <div th:if="${activeConsultar}" class="modal fade"
+         id="dlgCuentasDependenciaCtaMaestra"
+         tabindex="-1"
+         aria-labelledby="tituloCuentasDependenciaCtaMaestra"
+         aria-hidden="true">
+
         <div class="modal-dialog modal-xl modal-dialog-scrollable">
             <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="tituloDetalleResumenCtaMaestra"></h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+
+                <div class="modal-header modal-header-cm">
+                    <h5 class="modal-title" id="tituloCuentasDependenciaCtaMaestra">
+                        Cuentas maestras
+                    </h5>
+                    <button type="button" class="btn-close"
+                            data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
+
                 <div class="modal-body">
-                    <div class="card mb-3"><div class="card-body pt-3">
-                        <div id="dependenciaDetalleResumenCtaMaestra" class="fw-bold"></div>
-                        <div id="estatusDetalleResumenCtaMaestra"></div>
-                    </div></div>
-                    <p id="estadoDetalleResumenCtaMaestra" role="status"></p>
-                    <div class="table-responsive" id="listaDetalleResumenCtaMaestra">
-                        <table class="table table-striped table-hover" id="tablaDetalleResumenCtaMaestra">
+
+                    <div class="card mb-3 resumen-cabecera-cm">
+                        <div class="card-body pt-3">
+                            <div id="dependenciaCuentasCtaMaestra" class="fw-bold"></div>
+                            <div id="estatusCuentasCtaMaestra"></div>
+                        </div>
+                    </div>
+
+                    <p id="estadoCuentasDependenciaCtaMaestra" role="status"></p>
+
+                    <!-- Paginado superior (el inferior lo trae la tabla) -->
+                    <div id="paginadoSuperiorCuentasCtaMaestra"></div>
+
+                    <div class="table-responsive">
+                        <table class="table table-striped table-hover tabla-cm-modal w-100"
+                               id="tablaCuentasDependenciaCtaMaestra">
                             <thead></thead>
                             <tbody></tbody>
                         </table>
                     </div>
-                    <section id="fichaLineaResumenCtaMaestra" aria-labelledby="tituloFichaLineaCtaMaestra" hidden>
-                        <h6 id="tituloFichaLineaCtaMaestra" tabindex="-1">Detalle de la línea telefónica</h6>
-                        <dl class="row mb-3" id="datosFichaLineaCtaMaestra"></dl>
-                        <button type="button" class="btn btn-secondary" id="btnVolverLineasCtaMaestra">
-                            Volver al listado
-                        </button>
-                        <button type="button" class="btn btn-success" id="btnEditarFichaLineaCtaMaestra"
-                                th:data-url="@{/cuenta-maestra}" hidden>
-                            Editar en Líneas telefónicas
-                        </button>
-                    </section>
+
                 </div>
+
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                    <button type="button" class="btn btn-secondary"
+                            data-bs-dismiss="modal">Cerrar</button>
                 </div>
+
             </div>
         </div>
     </div>
+
+
+    <!-- VENTANA 3: LÍNEAS TELEFÓNICAS O SERVICIOS ESPECIALES DE UNA CUENTA MAESTRA -->
+    <div th:if="${activeConsultar}" class="modal fade"
+         id="dlgLineasCuentaMaestra"
+         tabindex="-1"
+         aria-labelledby="tituloLineasCuentaMaestra"
+         aria-hidden="true">
+
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+
+                <div class="modal-header modal-header-cm">
+                    <h5 class="modal-title" id="tituloLineasCuentaMaestra">
+                        Líneas telefónicas
+                    </h5>
+                    <button type="button" class="btn-close"
+                            data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+
+                <div class="modal-body">
+
+                    <div class="card mb-3 resumen-cabecera-cm">
+                        <div class="card-body pt-3">
+                            <div class="fw-bold" id="dependenciaLineasCtaMaestra"></div>
+                            <div>
+                                Cuenta maestra:
+                                <span class="fw-bold" id="numeroCuentaLineasCtaMaestra"></span>
+                            </div>
+                            <div id="estatusLineasCtaMaestra"></div>
+                        </div>
+                    </div>
+
+                    <p id="estadoLineasCuentaMaestra" role="status"></p>
+
+                    <div id="listaLineasCuentaMaestra">
+                        <!-- Paginado superior (el inferior lo trae la tabla) -->
+                        <div id="paginadoSuperiorLineasCtaMaestra"></div>
+
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover tabla-cm-modal w-100"
+                                   id="tablaLineasCuentaMaestra">
+                                <thead></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Ficha de detalle (ojito) -->
+                    <section id="fichaLineaResumenCtaMaestra"
+                             aria-labelledby="tituloFichaLineaCtaMaestra"
+                             hidden>
+
+                        <h6 id="tituloFichaLineaCtaMaestra" tabindex="-1">
+                            Detalle de la línea telefónica
+                        </h6>
+
+                        <dl class="row mb-3" id="datosFichaLineaCtaMaestra"></dl>
+
+                        <button type="button" class="btn btn-secondary"
+                                id="btnVolverLineasCtaMaestra">
+                            Volver al listado
+                        </button>
+
+                        <button type="button" class="btn btn-success"
+                                id="btnEditarFichaLineaCtaMaestra"
+                                th:data-url="@{/cuenta-maestra}" hidden>
+                            Editar en Líneas telefónicas
+                        </button>
+
+                    </section>
+
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary"
+                            data-bs-dismiss="modal">Cerrar</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
     <!-- arbol de unidades administrativas-->
     <th:block th:replace="layout/modalUnidadLayout :: modalUnidad" />
 

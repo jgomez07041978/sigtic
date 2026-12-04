@@ -7,15 +7,18 @@ import mx.gob.tabasco.cmaig.sigtic.sai.model.CuentaMaestraFiltro;
 import mx.gob.tabasco.cmaig.sigtic.sai.model.CuentaMaestraResumen;
 import mx.gob.tabasco.cmaig.sigtic.sai.model.EntePublico;
 import mx.gob.tabasco.cmaig.sigtic.sai.model.GuardarCuentaMaestraRequest;
+import mx.gob.tabasco.cmaig.sigtic.sai.model.ServicioEspecial;
 import mx.gob.tabasco.cmaig.sigtic.sai.model.UbicacionUnidadAdmin;
 import mx.gob.tabasco.cmaig.sigtic.sai.model.UnidadAdministrativa;
 import mx.gob.tabasco.cmaig.sigtic.sai.repository.CatCuentaMaestraRepository;
 import mx.gob.tabasco.cmaig.sigtic.sai.repository.EntePublicoRepository;
+import mx.gob.tabasco.cmaig.sigtic.sai.repository.ServicioEspecialRepository;
 import mx.gob.tabasco.cmaig.sigtic.sai.repository.UbicacionUnidadAdminSaiRepository;
 import mx.gob.tabasco.cmaig.sigtic.sai.repository.UnidadAdministrativaRepository;
 import mx.gob.tabasco.cmaig.sigtic.sas.security.UserDetailsSesion;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
@@ -62,6 +65,9 @@ public class CuentaMaestraCatalogoServiceImp implements CuentaMaestraCatalogoSer
 
     @Autowired
     private CuentaMaestraResumenRepository resumenRepository;
+
+    @Autowired
+    private ServicioEspecialRepository servicioEspecialRepository;
 
     private UserDetailsSesion usuarioActual() {
         return (UserDetailsSesion) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
@@ -169,33 +175,70 @@ public class CuentaMaestraCatalogoServiceImp implements CuentaMaestraCatalogoSer
         return resultado;
     }
 
-    private void validarAcceso(CatCuentaMaestra cuenta, List<Long> permitidos) {
-        if (permitidos != null && (cuenta.getEntePublico() == null
-                || !permitidos.contains(cuenta.getEntePublico().getIdEntePublico())))
-            throw new NoSuchElementException("No tiene permiso para acceder a esa cuenta maestra");
-    }
+
+
 
     @Override
-    public CatCuentaMaestra obtener(String numCuentaMaestra) {
-        String numero = limpiar(numCuentaMaestra);
-        if (numero == null)
-            throw new NoSuchElementException("No se indicó el número de cuenta maestra");
-        CatCuentaMaestra cuenta = catCuentaMaestraRepository.findById(numero)
-                .orElseThrow(() -> new NoSuchElementException("La cuenta maestra no existe"));
-        validarAcceso(cuenta, entesPermitidos(usuarioActual()));
-        return cuenta;
-    }
+    public List<Object[]> contarLineasPorCuentaMaestra(
+            Long idEntePublico,
+            boolean sinDependencia) {
 
-    private String limpiar(String texto) {
-        if (texto == null)
-            return null;
-        String t = texto.trim();
-        return t.isEmpty() ? null : t;
-    }
+        List<Long> permitidos = entesPermitidos(usuarioActual());
 
-    private void validarLargo(String valor, int max, String campo) {
-        if (valor != null && valor.length() > max)
-            throw new NoSuchElementException("El campo " + campo + " admite máximo " + max + " caracteres");
+        if (permitidos != null && permitidos.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        // Las cuentas sin dependencia solo pueden consultarlas
+        // los administradores de SIGTIC.
+        if (sinDependencia && permitidos != null) {
+            throw new NoSuchElementException(
+                    "No tiene permiso para consultar cuentas sin dependencia asignada");
+        }
+
+        // Validar el acceso a la dependencia solicitada.
+        if (!sinDependencia && permitidos != null
+                && idEntePublico != null
+                && !permitidos.contains(idEntePublico)) {
+            throw new NoSuchElementException(
+                    "No tiene permiso para consultar esa Dependencia");
+        }
+
+        List<Object[]> filas =
+                resumenRepository.contarLineasPorCuentaMaestra();
+
+        List<Object[]> resultado = new ArrayList<>();
+
+        for (Object[] fila : filas) {
+
+            Long idDependencia = fila[1] == null
+                    ? null
+                    : ((Number) fila[1]).longValue();
+
+            // Consultar exclusivamente cuentas sin dependencia.
+            if (sinDependencia) {
+                if (idDependencia != null) {
+                    continue;
+                }
+            } else {
+                // Respetar las dependencias autorizadas.
+                if (permitidos != null
+                        && (idDependencia == null
+                        || !permitidos.contains(idDependencia))) {
+                    continue;
+                }
+
+                // Aplicar el filtro de dependencia seleccionada.
+                if (idEntePublico != null
+                        && !idEntePublico.equals(idDependencia)) {
+                    continue;
+                }
+            }
+
+            resultado.add(fila);
+        }
+
+        return resultado;
     }
 
     @Override
@@ -344,5 +387,94 @@ public class CuentaMaestraCatalogoServiceImp implements CuentaMaestraCatalogoSer
         registro.setFechaUltimoCambio(new Timestamp(new Date().getTime()));
 
         return catCuentaMaestraRepository.save(registro);
+    }
+
+    @Override
+    public List<Object[]> contarServiciosEspecialesPorCuentaMaestra() {
+        try {
+            return resumenRepository.contarServiciosEspecialesPorCuenta();
+        } catch (DataAccessException e) {
+            // La tabla de servicios especiales aun no esta disponible: la pantalla muestra ceros
+            return new ArrayList<>();
+        }
+    }
+
+    @Override
+    public List<ServicioEspecial> listarServiciosEspeciales(String numCuentaMaestra, boolean vigentes, boolean historicos) {
+
+        String numero = limpiar(numCuentaMaestra);
+        if (numero == null)
+            return new ArrayList<>();
+
+        // Valida que la cuenta exista y que el usuario tenga acceso a su dependencia
+        CatCuentaMaestra cuenta = obtener(numero);
+
+        List<ServicioEspecial> servicios;
+        try {
+            servicios = servicioEspecialRepository.findAll((root, query, cb) ->
+                    cb.equal(root.get("id").get("numCuentaMaestra"), cuenta.getNumCuentaMaestra()));
+        } catch (DataAccessException e) {
+            return new ArrayList<>();
+        }
+
+        List<ServicioEspecial> resultado = new ArrayList<>();
+        for (ServicioEspecial servicio : servicios) {
+            boolean esVigente = "VIG".equals(servicio.getCveEstatus());
+            if ((esVigente && vigentes) || (!esVigente && historicos))
+                resultado.add(servicio);
+        }
+        return resultado;
+    }
+
+    @Override
+    public CatCuentaMaestra obtener(String numCuentaMaestra) {
+
+        String numero = limpiar(numCuentaMaestra);
+
+        if (numero == null) {
+            throw new NoSuchElementException(
+                    "No se indicó el número de cuenta maestra");
+        }
+
+        CatCuentaMaestra cuenta = catCuentaMaestraRepository.findById(numero)
+                .orElseThrow(() ->
+                        new NoSuchElementException("La cuenta maestra no existe"));
+
+        validarAcceso(cuenta, entesPermitidos(usuarioActual()));
+
+        return cuenta;
+    }
+
+    private String limpiar(String valor) {
+        if (valor == null) {
+            return null;
+        }
+
+        String resultado = valor.trim();
+        return resultado.isEmpty() ? null : resultado;
+    }
+
+    private void validarLargo(String valor, int maximo, String campo) {
+        if (valor != null && valor.length() > maximo) {
+            throw new NoSuchElementException(
+                    "El campo " + campo + " no puede superar "
+                            + maximo + " caracteres");
+        }
+    }
+
+    private void validarAcceso(
+            CatCuentaMaestra cuenta,
+            List<Long> permitidos) {
+
+        if (permitidos != null) {
+            Long idEnte = cuenta.getEntePublico() == null
+                    ? null
+                    : cuenta.getEntePublico().getIdEntePublico();
+
+            if (idEnte == null || !permitidos.contains(idEnte)) {
+                throw new NoSuchElementException(
+                        "No tiene permiso para consultar esa cuenta maestra");
+            }
+        }
     }
 }

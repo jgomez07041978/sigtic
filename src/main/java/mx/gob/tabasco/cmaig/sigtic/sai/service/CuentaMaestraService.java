@@ -9,6 +9,8 @@ public interface CuentaMaestraService {
 
     List<NumTelefonoCuentaMaestra> obtenerTelefonos(CuentaMaestraFiltro filtro);
 
+    List<NumTelefonoCuentaMaestra> obtenerTelefonosPorCuentaMaestra(CuentaMaestraFiltro filtro);
+
     NumTelefonoCuentaMaestra getTelefono(String numTelefono, String numCuentaMaestra);
 
     NumTelefonoCuentaMaestra guardarTelefono(NumTelefonoCuentaMaestra telefono, boolean esNuevo, String numTelefonoOriginal, String numCuentaMaestraOriginal);
