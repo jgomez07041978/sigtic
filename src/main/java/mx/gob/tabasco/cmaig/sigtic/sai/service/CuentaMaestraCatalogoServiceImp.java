@@ -189,8 +189,6 @@ public class CuentaMaestraCatalogoServiceImp implements CuentaMaestraCatalogoSer
             return new ArrayList<>();
         }
 
-        // Las cuentas sin dependencia solo pueden consultarlas
-        // los administradores de SIGTIC.
         if (sinDependencia && permitidos != null) {
             throw new NoSuchElementException(
                     "No tiene permiso para consultar cuentas sin dependencia asignada");

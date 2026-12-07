@@ -40,26 +40,33 @@ $(document).ready(function () {
     const dependenciasListas = inicializarDependenciasCuentaMaestra();
     cargarResumenCuentaMaestra();
 
-    const resumen = $('#resumenCuentaMaestra');
+    const vistasCm = [
+        {boton: $('#btnVistaResumenCtaMaestra'), seccion: $('#resumenCuentaMaestra')},
+        {boton: $('#btnVistaListadoCtaMaestra'), seccion: $('#vistaListadoCtaMaestra')},
+        {boton: $('#btnVistaLineasCtaMaestra'), seccion: $('#vistaLineasCtaMaestra')}
+    ];
     const listado = $('#vistaListadoCtaMaestra');
-    const botonResumen = $('#btnVistaResumenCtaMaestra');
-    const botonListado = $('#btnVistaListadoCtaMaestra');
 
-    botonResumen.add(botonListado).on('click', async function () {
-        const mostrarListado = this.id === 'btnVistaListadoCtaMaestra';
-        resumen.prop('hidden', mostrarListado);
-        listado.prop('hidden', !mostrarListado);
+    $('#btnVistaResumenCtaMaestra, #btnVistaListadoCtaMaestra, #btnVistaLineasCtaMaestra').on('click', async function () {
+        const elegida = this;
 
-        const activo = mostrarListado ? botonListado : botonResumen;
-        const inactivo = mostrarListado ? botonResumen : botonListado;
-        activo.attr('aria-current', 'true').parent().addClass('active');
-        inactivo.removeAttr('aria-current').parent().removeClass('active');
+        vistasCm.forEach(vista => {
+            const activa = vista.boton[0] === elegida;
+            vista.seccion.prop('hidden', !activa);
+            if (activa) vista.boton.attr('aria-current', 'true').parent().addClass('active');
+            else vista.boton.removeAttr('aria-current').parent().removeClass('active');
+        });
 
-        if (mostrarListado) {
+        if (elegida.id === 'btnVistaListadoCtaMaestra') {
             await dependenciasListas;
             if (listado.prop('hidden')) return;
             if (actualizarListadoCtaMaestra) obtieneCuentasMaestrasCat();
             else tablaCtaMaestraCat.columns.adjust();
+        }
+
+        // La tabla de líneas se dibujó mientras estaba oculta: se reajustan sus columnas
+        if (elegida.id === 'btnVistaLineasCtaMaestra' && tablaCtaMaestra) {
+            tablaCtaMaestra.columns.adjust();
         }
     });
 
@@ -89,7 +96,7 @@ $(document).ready(function () {
         }
     });
 
-    // ---------- Dependencia -> Unidad administrativa (árbol) y Domicilio ----------
+    // ---------- Dependencia - Unidad administrativa (árbol) y Domicilio ----------
     $('#idEntePublicoCtaMaestra').on('change', function () {
         const idEnte = $(this).val();
 
@@ -601,7 +608,7 @@ async function buscarPersonasParaCuenta() {
     }
 }
 
-async function seleccionarUsuario(idUsuario) {
+async function seleccionarUsuarioResponsableCm(idUsuario) {
     if (seleccionPersonaCuentaEnCurso || !$('#dlgBuscarPersonaCtaMaestra').hasClass('show')) return;
     seleccionPersonaCuentaEnCurso = true;
     const version = versionBusquedaPersonaCuenta;
@@ -639,6 +646,10 @@ let solicitudDetalleCuentaMaestra;
 let ultimaConsultaCuentasCm = null;   // {dependencia, estado} de la ventana 2
 let retornoCuentasCm = false;         // el formulario se abrió desde la ventana 2
 let buscandoPersonaCm = false;        // el formulario se oculta un momento al buscar responsable
+let navegandoDesdeDetalleCm = false;  // la ventana 3 se oculta para abrir la ventana de una línea
+let retornoLineaCm = false;           // la ventana de la línea se abrió desde la ventana 3
+let buscandoContactoCm = false;       // la ventana de la línea se oculta un momento al buscar contacto
+let ultimaConsultaDetalleCm = null;   // {dependencia, tipo, estado, numCuentaMaestra} de la ventana 3
 let cambiosPendientesCm = false;      // se guardó algo: la ventana 2 debe refrescarse al volver
 let resumenCargadoCm = false;
 const graficasResumenCuentaMaestra = [];
@@ -667,7 +678,6 @@ const configuracionDetalleCm = {
     }
 };
 
-// ---------- Utilidades ----------
 function decodificarTextoHTML(texto) {
     if (texto == null) return '';
 
@@ -931,7 +941,7 @@ function dibujarResumenCuentaMaestra(filas) {
                 a.localeCompare(b, 'es')
     );
 
-    // Árbol: grupo -> (categoría) -> dependencia
+    // Árbol: grupo - (categoría) - dependencia
     for (const [nombre, grupo] of orden) {
         const padre = agregarGrupo(nombre, grupo.entes, 1);
 
@@ -1171,7 +1181,7 @@ function agregarCeldaConteosCm(renglon, dependencia, fila, tipo, valores) {
 // VENTANA 3: líneas telefónicas o servicios especiales de una cuenta
 // tipo: 'lineas' | 'servicios'    estado: 0 vigentes, 1 históricos, 2 total
 // ============================================================
-function mostrarFichaDetalleCm(fila, configuracion, filtro, origen) {
+function mostrarFichaDetalleCm(fila, configuracion, origen) {
     const datos = $('#datosFichaLineaCtaMaestra').empty();
     configuracion.ficha.forEach((titulo, indice) => {
         const valor = fila.datos[indice];
@@ -1193,18 +1203,16 @@ function mostrarFichaDetalleCm(fila, configuracion, filtro, origen) {
         if (tablaDetalleResumenCtaMaestra) tablaDetalleResumenCtaMaestra.columns.adjust();
         origen.trigger('focus');
     });
+}
 
-    $('#btnEditarFichaLineaCtaMaestra').prop('hidden', !fila.editar)
-        .off('click.fichaLinea').on('click.fichaLinea', function () {
-            try {
-                sessionStorage.setItem('sigticEditarLineaTablero', JSON.stringify({
-                    numero: fila.numero, cuenta: fila.cuenta, filtro
-                }));
-                window.location.assign(this.dataset.url);
-            } catch (error) {
-                $('#estadoLineasCuentaMaestra').text('No se pudo abrir el editor de la línea.');
-            }
-        });
+// El ojito de una línea telefónica abre la misma ventana de la pantalla de líneas
+// ("Editar Línea Telefónica"). Al cerrarla se regresa a la ventana 3.
+function abrirLineaTelefonicaCm(fila) {
+    navegandoDesdeDetalleCm = true;
+    retornoLineaCm = true;
+    $('#dlgLineasCuentaMaestra')
+        .one('hidden.bs.modal', () => editarTelefono(fila.numero, fila.cuenta))
+        .modal('hide');
 }
 
 async function abrirDetalleResumenCuentaMaestra(dependencia, tipo, estado, numCuentaMaestra) {
@@ -1214,6 +1222,8 @@ async function abrirDetalleResumenCuentaMaestra(dependencia, tipo, estado, numCu
     if (solicitudDetalleCuentaMaestra) solicitudDetalleCuentaMaestra.abort();
     const solicitud = new AbortController();
     solicitudDetalleCuentaMaestra = solicitud;
+
+    ultimaConsultaDetalleCm = {dependencia, tipo, estado, numCuentaMaestra};
 
     const modal = $('#dlgLineasCuentaMaestra');
     const tabla = $('#tablaLineasCuentaMaestra');
@@ -1270,7 +1280,10 @@ async function abrirDetalleResumenCuentaMaestra(dependencia, tipo, estado, numCu
                 .attr({'aria-label': 'Ver datos de ' + fila.numero, title: 'Ver datos'})
                 .append($('<i class="bi bi-eye" aria-hidden="true">'))
                 .appendTo(accion);
-            boton.on('click', () => mostrarFichaDetalleCm(fila, configuracion, filtro, boton));
+            boton.on('click', () => {
+                if (tipo === 'lineas') abrirLineaTelefonicaCm(fila);
+                else mostrarFichaDetalleCm(fila, configuracion, boton);
+            });
         }
 
         tablaDetalleResumenCtaMaestra = new DataTable('#tablaLineasCuentaMaestra', opcionesTablaCm({
@@ -1298,8 +1311,13 @@ $(function () {
     const ventanaDetalle = $('#dlgLineasCuentaMaestra');
     const ventanaFormulario = $('#dlgModalFormCtaMaestra');
 
-    // Ventana 3 -> vuelve a la ventana 2 (con su tabla, búsqueda y página como estaban)
+    // Ventana 3 - vuelve a la ventana 2 (con su tabla, búsqueda y página como estaban)
     ventanaDetalle.on('hidden.bs.modal', function () {
+        // Si solo se ocultó para abrir la ventana de una línea, no se regresa a la ventana 2
+        if (navegandoDesdeDetalleCm) {
+            navegandoDesdeDetalleCm = false;
+            return;
+        }
         if (solicitudDetalleCuentaMaestra) solicitudDetalleCuentaMaestra.abort();
         ventanaCuentas.modal('show');
     });
@@ -1311,7 +1329,7 @@ $(function () {
         if (tablaDetalleResumenCtaMaestra) tablaDetalleResumenCtaMaestra.columns.adjust();
     });
 
-    // Información de la cuenta maestra (formulario) -> vuelve a la ventana 2
+    // Información de la cuenta maestra (formulario) vuelve a la ventana 2
     $('#idBtnBuscarPersonaCtaMaestra').on('click', function () {
         buscandoPersonaCm = true;   // el formulario solo se oculta un momento
     });
@@ -1329,4 +1347,34 @@ $(function () {
             cargarCuentasDependenciaCm(ultimaConsultaCuentasCm.dependencia, ultimaConsultaCuentasCm.estado);
         }
     });
+
+    // Ventana de la línea telefónica - vuelve a la ventana 3
+    const ventanaLinea = $('#dlgModalFormCuentaMaestra');
+    $('#idBtnBuscarUsuarioContacto').on('click', function () {
+        buscandoContactoCm = true;   // la ventana de la línea solo se oculta un momento
+    });
+    ventanaLinea.on('shown.bs.modal', function () {
+        buscandoContactoCm = false;
+    });
+    ventanaLinea.on('hidden.bs.modal', function () {
+        if (buscandoContactoCm || !retornoLineaCm) return;
+        retornoLineaCm = false;
+        ventanaDetalle.modal('show');
+
+        // Pudo guardarse un cambio: se vuelve a cargar la lista y la ventana 2 se refresca al regresar
+        if (ultimaConsultaDetalleCm) {
+            cambiosPendientesCm = true;
+            const c = ultimaConsultaDetalleCm;
+            abrirDetalleResumenCuentaMaestra(c.dependencia, c.tipo, c.estado, c.numCuentaMaestra);
+        }
+    });
+
+
+    const seleccionarUsuarioContactoLinea = window.seleccionarUsuario;
+    window.seleccionarUsuario = function (idUsuario) {
+        if ($('#dlgBuscarPersonaCtaMaestra').hasClass('show'))
+            return seleccionarUsuarioResponsableCm(idUsuario);
+        if (typeof seleccionarUsuarioContactoLinea === 'function')
+            return seleccionarUsuarioContactoLinea(idUsuario);
+    };
 });
