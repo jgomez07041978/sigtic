@@ -242,6 +242,31 @@
                                                 <button type="button" id="idNuevoTelefono" th:if="${activeAgregar}" class="btn btn-primary btn-sm">
                                                     <i class="bi bi-plus-circle-dotted"></i> Nuevo
                                                 </button>
+
+                                                <!-- Servicios Especiales y Reportes: OCULTOS
+                                                     Para mostrarlo: quitar el hidden de este div. -->
+                                                <div id="menuServiciosEspecialesPestanaLineas" hidden>
+                                                    <div class="dropdown d-inline-block">
+                                                        <button class="btn btn-secondary btn-sm dropdown-toggl
+
+
+                                                        e" type="button" id="idServiciosEspecialesC" data-bs-toggle="dropdown" aria-expanded="false">
+                                                            <i class="bi bi-hdd-network"></i> Servicios Especiales
+                                                        </button>
+                                                        <ul class="dropdown-menu" aria-labelledby="idServiciosEspecialesC">
+                                                            <li th:if="${activeAgregar}">
+                                                                <button type="button" class="btn btn-primary btn-sm" id="idNuevoServicioEspecial">
+                                                                    <i class="bi bi-plus-circle-dotted"></i> Nuevo
+                                                                </button>
+                                                            </li>
+                                                            <li th:if="${activeConsultar}">
+                                                                <button type="button" id="idBtnReportes" class="btn btn-success btn-sm">
+                                                                    <i class="bi bi-file-earmark-bar-graph"></i> Reportes
+                                                                </button>
+                                                            </li>
+                                                        </ul>
+                                                    </div>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -762,6 +787,10 @@
         </div>
     </div>
 
+    <!-- Ventanas de Servicios Especiales y Reportes (se usan cuando se muestre el menú oculto) -->
+    <th:block th:replace="catalogo_tic/servicioEspecialModal.html :: servicioEspecialModal" />
+    <th:block th:replace="catalogo_tic/ReporteModal.html :: ReporteModal" />
+
     <!-- arbol de unidades administrativas-->
     <th:block th:replace="layout/modalUnidadLayout :: modalUnidad" />
 
@@ -774,6 +803,8 @@
 <script type="text/javascript" th:src="@{/js/tree/tree-unidadades-admin-1.js}"></script>
 <script th:src="@{/include/apexcharts-bundle/dist/apexcharts.min.js}"></script>
 <script type="text/javascript" th:src="@{/js/catalogo_tic/cuenta-maestra.js}"></script>
+<script type="text/javascript" th:src="@{/js/catalogo_tic/servicio-especial.js}"></script>
+<script type="text/javascript" th:src="@{/js/catalogo_tic/reportes-servicio-especial.js}"></script>
 <script type="text/javascript" th:src="@{/js/catalogo_tic/cuenta-maestra-catalogo.js}"></script>
 
 </body>
