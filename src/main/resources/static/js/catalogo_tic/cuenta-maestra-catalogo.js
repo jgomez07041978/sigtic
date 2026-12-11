@@ -86,6 +86,7 @@ $(document).ready(function () {
         $('#titleFormCtaMaestra').text('Nueva cuenta maestra');
         $('#numCuentaMaestraCtaMaestra').prop('readonly', false);
         $('#dlgModalFormCtaMaestra').modal('show');
+        $('#cveClienteCtaMaestra').val('E133816');
 
         await fillSelectGet('/api/entePublico/usuario', '#idEntePublicoCtaMaestra', 'idEntePublico', 'nombreEntePublico', null, null);
 
