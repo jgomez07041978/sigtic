@@ -334,6 +334,32 @@ public class CatCuentaMaestraRestController {
 
         return respuesta;
     }
+    /**
+     * Dependencias que puede usar el usuario en esta pantalla, con su nombre.
+     * Administrador SIGTIC: {"administrador": true}. Los demas usuarios: solo sus dependencias asignadas.
+     */
+    @GetMapping("/entesPermitidos")
+    public JSONObject entesPermitidos() {
+        exigir(Boolean.TRUE.equals(getPrivilegios().getConsultar()));
+
+        List<EntePublico> permitidos = cuentaMaestraCatalogoService.obtenerEntesUsuario();
+
+        JSONObject respuesta = new JSONObject();
+        respuesta.put("administrador", permitidos == null);
+
+        JSONArray entes = new JSONArray();
+        if (permitidos != null) {
+            for (EntePublico ente : permitidos) {
+                JSONObject fila = new JSONObject();
+                fila.put("idEntePublico", ente.getIdEntePublico());
+                fila.put("nombreEntePublico", ente.getNombreEntePublico());
+                entes.add(fila);
+            }
+        }
+        respuesta.put("entes", entes);
+        return respuesta;
+    }
+
     @GetMapping("/get/{numCuenta}")
     public CatCuentaMaestra obtener(
             @PathVariable("numCuenta") String numCuenta) {

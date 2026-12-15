@@ -86,7 +86,6 @@ $(document).ready(function () {
         $('#titleFormCtaMaestra').text('Nueva cuenta maestra');
         $('#numCuentaMaestraCtaMaestra').prop('readonly', false);
         $('#dlgModalFormCtaMaestra').modal('show');
-        $('#cveClienteCtaMaestra').val('E133816');
 
         await fillSelectGet('/api/entePublico/usuario', '#idEntePublicoCtaMaestra', 'idEntePublico', 'nombreEntePublico', null, null);
 
@@ -97,7 +96,7 @@ $(document).ready(function () {
         }
     });
 
-    // ---------- Dependencia - Unidad administrativa (árbol) y Domicilio ----------
+    // ---------- Dependencia -> Unidad administrativa (árbol) y Domicilio ----------
     $('#idEntePublicoCtaMaestra').on('change', function () {
         const idEnte = $(this).val();
 
@@ -679,6 +678,7 @@ const configuracionDetalleCm = {
     }
 };
 
+// ---------- Utilidades ----------
 function decodificarTextoHTML(texto) {
     if (texto == null) return '';
 
@@ -942,7 +942,7 @@ function dibujarResumenCuentaMaestra(filas) {
                 a.localeCompare(b, 'es')
     );
 
-    // Árbol: grupo - (categoría) - dependencia
+    // Árbol: grupo -> (categoría) -> dependencia
     for (const [nombre, grupo] of orden) {
         const padre = agregarGrupo(nombre, grupo.entes, 1);
 
@@ -1087,8 +1087,12 @@ async function cargarCuentasDependenciaCm(dependencia, estado) {
 
             // 1. Cuenta maestra: al hacer clic se abre su información
             const botonCuenta = $('<button type="button" class="btn btn-link p-0 fw-bold text-decoration-none">')
-                .text(decodificarTextoHTML(fila.numero))
-                .attr('title', 'Ver información de la cuenta maestra');
+                .append($('<i class="bi bi-pencil-square me-2" aria-hidden="true">'))
+                .append($('<span>').text(decodificarTextoHTML(fila.numero)))
+                .attr({
+                    title: 'Abrir y editar la cuenta maestra',
+                    'aria-label': 'Abrir y editar la cuenta maestra ' + decodificarTextoHTML(fila.numero)
+                });
 
             botonCuenta.on('click', () => {
                 retornoCuentasCm = true;
@@ -1277,9 +1281,14 @@ async function abrirDetalleResumenCuentaMaestra(dependencia, tipo, estado, numCu
             });
 
             const accion = $('<td class="text-center">').appendTo(renglon);
+            // Las líneas telefónicas se pueden editar (lápiz); los servicios especiales solo se consultan (ojito)
+            const esLinea = tipo === 'lineas';
             const boton = $('<button type="button" class="btn btn-success btn-sm">')
-                .attr({'aria-label': 'Ver datos de ' + fila.numero, title: 'Ver datos'})
-                .append($('<i class="bi bi-eye" aria-hidden="true">'))
+                .attr({
+                    'aria-label': (esLinea ? 'Editar la línea ' : 'Ver datos de ') + fila.numero,
+                    title: esLinea ? 'Editar línea telefónica' : 'Ver datos'
+                })
+                .append($('<i aria-hidden="true">').addClass(esLinea ? 'bi bi-pencil-square' : 'bi bi-eye'))
                 .appendTo(accion);
             boton.on('click', () => {
                 if (tipo === 'lineas') abrirLineaTelefonicaCm(fila);
@@ -1312,7 +1321,7 @@ $(function () {
     const ventanaDetalle = $('#dlgLineasCuentaMaestra');
     const ventanaFormulario = $('#dlgModalFormCtaMaestra');
 
-    // Ventana 3 - vuelve a la ventana 2 (con su tabla, búsqueda y página como estaban)
+    // Ventana 3 -> vuelve a la ventana 2 (con su tabla, búsqueda y página como estaban)
     ventanaDetalle.on('hidden.bs.modal', function () {
         // Si solo se ocultó para abrir la ventana de una línea, no se regresa a la ventana 2
         if (navegandoDesdeDetalleCm) {
@@ -1330,7 +1339,7 @@ $(function () {
         if (tablaDetalleResumenCtaMaestra) tablaDetalleResumenCtaMaestra.columns.adjust();
     });
 
-    // Información de la cuenta maestra (formulario) vuelve a la ventana 2
+    // Información de la cuenta maestra (formulario) -> vuelve a la ventana 2
     $('#idBtnBuscarPersonaCtaMaestra').on('click', function () {
         buscandoPersonaCm = true;   // el formulario solo se oculta un momento
     });
@@ -1349,7 +1358,7 @@ $(function () {
         }
     });
 
-    // Ventana de la línea telefónica - vuelve a la ventana 3
+    // Ventana de la línea telefónica -> vuelve a la ventana 3
     const ventanaLinea = $('#dlgModalFormCuentaMaestra');
     $('#idBtnBuscarUsuarioContacto').on('click', function () {
         buscandoContactoCm = true;   // la ventana de la línea solo se oculta un momento
@@ -1370,7 +1379,8 @@ $(function () {
         }
     });
 
-
+    // Las dos búsquedas de personas comparten el nombre seleccionarUsuario (responsable de la
+    // cuenta y usuario de contacto de la línea): según la ventana abierta se usa una u otra.
     const seleccionarUsuarioContactoLinea = window.seleccionarUsuario;
     window.seleccionarUsuario = function (idUsuario) {
         if ($('#dlgBuscarPersonaCtaMaestra').hasClass('show'))

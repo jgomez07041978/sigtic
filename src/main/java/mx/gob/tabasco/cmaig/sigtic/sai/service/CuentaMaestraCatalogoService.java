@@ -1,8 +1,8 @@
-
 package mx.gob.tabasco.cmaig.sigtic.sai.service;
 
 import mx.gob.tabasco.cmaig.sigtic.sai.model.CatCuentaMaestra;
 import mx.gob.tabasco.cmaig.sigtic.sai.model.CuentaMaestraFiltro;
+import mx.gob.tabasco.cmaig.sigtic.sai.model.EntePublico;
 import mx.gob.tabasco.cmaig.sigtic.sai.model.CuentaMaestraResumen;
 import mx.gob.tabasco.cmaig.sigtic.sai.model.GuardarCuentaMaestraRequest;
 import mx.gob.tabasco.cmaig.sigtic.sai.model.ServicioEspecial;
@@ -31,10 +31,9 @@ public interface CuentaMaestraCatalogoService {
      */
     List<Object[]> contarServiciosEspecialesPorCuentaMaestra();
 
-    /**
-     * Servicios especiales de una cuenta maestra, filtrados por vigentes y/o historicos.
-     */
     List<ServicioEspecial> listarServiciosEspeciales(String numCuentaMaestra, boolean vigentes, boolean historicos);
+
+    List<EntePublico> obtenerEntesUsuario();
 
     CatCuentaMaestra obtener(String numCuentaMaestra);
 

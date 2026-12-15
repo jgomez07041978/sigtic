@@ -189,6 +189,8 @@ public class CuentaMaestraCatalogoServiceImp implements CuentaMaestraCatalogoSer
             return new ArrayList<>();
         }
 
+        // Las cuentas sin dependencia solo pueden consultarlas
+        // los administradores de SIGTIC.
         if (sinDependencia && permitidos != null) {
             throw new NoSuchElementException(
                     "No tiene permiso para consultar cuentas sin dependencia asignada");
@@ -422,6 +424,19 @@ public class CuentaMaestraCatalogoServiceImp implements CuentaMaestraCatalogoSer
                 resultado.add(servicio);
         }
         return resultado;
+    }
+
+    @Override
+    public List<EntePublico> obtenerEntesUsuario() {
+        List<Long> permitidos = entesPermitidos(usuarioActual());
+        if (permitidos == null)
+            return null;
+
+        List<EntePublico> entes = new ArrayList<>();
+        for (Long idEntePublico : permitidos) {
+            entePublicoRepositorySai.findById(idEntePublico).ifPresent(entes::add);
+        }
+        return entes;
     }
 
     @Override
