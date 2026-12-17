@@ -47,4 +47,21 @@ public interface NumTelefonoCuentaMaestraRepository extends CrudRepository<NumTe
             @Param("idUnidadAdministrativa") Long idUnidadAdministrativa,
             @Param("cveTipoConexion") String cveTipoConexion,
             @Param("listaEstatus") List<String> listaEstatus);
+
+    @Query("SELECT t FROM NumTelefonoCuentaMaestra t " +
+            "LEFT JOIN FETCH t.entePublico ep " +
+            "LEFT JOIN FETCH t.unidadAdministrativa ua " +
+            "LEFT JOIN FETCH t.catTipoConexionLineaTelef tc " +
+            "LEFT JOIN FETCH t.catCuentaMaestra cm " +
+            "LEFT JOIN FETCH cm.entePublico cuentaEnte " +
+            "LEFT JOIN FETCH t.catConceptoCuentaMaestra cc " +
+            "LEFT JOIN FETCH t.ubicacionUnidadAdmin ub " +
+            "WHERE (:idEntePublico IS NULL OR cuentaEnte.idEntePublico = :idEntePublico) " +
+            "AND (:numCuentaMaestra IS NULL OR cm.numCuentaMaestra = :numCuentaMaestra) " +
+            "AND t.cveEstatus IN :listaEstatus " +
+            "ORDER BY cuentaEnte.nombreEntePublico, ua.nombreUnidadAdministrativa, t.id.numTelefono")
+    List<NumTelefonoCuentaMaestra> getTelefonosPorCuentaMaestra(
+            @Param("idEntePublico") Long idEntePublico,
+            @Param("numCuentaMaestra") String numCuentaMaestra,
+            @Param("listaEstatus") List<String> listaEstatus);
 }

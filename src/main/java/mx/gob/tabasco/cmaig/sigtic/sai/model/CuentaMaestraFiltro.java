@@ -11,4 +11,6 @@ public class CuentaMaestraFiltro {
 
     private Boolean isVigente = true;
     private Boolean isHistorico = false;
+
+    private String numCuentaMaestra;
 }

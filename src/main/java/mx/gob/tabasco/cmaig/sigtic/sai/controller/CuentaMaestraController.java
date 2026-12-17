@@ -25,7 +25,7 @@ public class CuentaMaestraController {
     @Autowired
     private SegPerfilPrivilegioService segPerfilPrivilegioService;
 
-    @GetMapping("/cuenta-maestra")
+    @GetMapping("/cuenta-maestra-lineas")
     public String cuentaMaestra(Model model) {
 
         UserDetailsSesion authUser = (UserDetailsSesion) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
@@ -54,4 +54,12 @@ public class CuentaMaestraController {
         return "catalogo_tic/cuenta-maestra";
     }
 
+    @GetMapping("/cuenta-maestra")
+    public String catalogoCuentasMaestras(Model model) {
+        cuentaMaestra(model);
+
+        model.addAttribute("titlePage", "Catálogo de cuentas maestras");
+
+        return "catalogo_tic/CuentaMaestraCatalogo";    }
+    
 }
