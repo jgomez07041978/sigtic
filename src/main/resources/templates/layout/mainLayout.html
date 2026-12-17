@@ -217,7 +217,22 @@
                             <div class="card">
                                 <div class="card-body profile-card pt-4 d-flex flex-column align-items-center">
 
-                                    <!-- <img src=".." alt="Profile" class="rounded-circle">-->
+                                    <img class="rounded-circle mb-3" width="120" height="120"
+                                         style="object-fit: cover;"
+                                         th:src="@{/api/directorio/fotos/{idUsuario}(idUsuario=${perfil?.idUsuario})}"
+                                         id="profilePhotoPreview"
+                                         th:attr="data-fallback=@{/include/imagen/Icono_Usuario.png}"
+                                         onerror="this.onerror=null;this.src=this.dataset.fallback;"
+                                         alt="Foto de perfil">
+                                    <form id="profilePhotoUpload" class="w-100" style="max-width: 420px;"
+                                          th:attr="data-user-id=${perfil?.idUsuario}">
+                                        <label for="profilePhotoFile" class="form-label small fw-semibold">Foto de perfil (JPG o PNG; se ajustará a 800 × 600 px)</label>
+                                        <input id="profilePhotoFile" class="form-control form-control-sm" type="file" accept="image/jpeg,image/png" required>
+                                        <button id="profilePhotoSubmit" type="submit" class="btn btn-primary btn-sm mt-2">
+                                            <i class="fa-solid fa-camera"></i> Actualizar foto
+                                        </button>
+                                        <p id="profilePhotoStatus" class="small mt-2 mb-0" role="status" aria-live="polite"></p>
+                                    </form>
                                     <h2  id="idNombreTxt"><span id="idNombreCompletoPf"  th:text="${perfil?.userNameFull}"></span></h2>
                                     <div  style="display: none" id="idNombreFrm">
                                         <div class="d-grid gap-2">
