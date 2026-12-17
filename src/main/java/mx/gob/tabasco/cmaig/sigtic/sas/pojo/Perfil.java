@@ -9,6 +9,7 @@ public class Perfil implements Serializable {
 
    private String userNameShort;
    private String userNameFull;
+   private Long idUsuario;
    private String nombre;
    private String segundoNombre;
    private String apellidoPaterno;
