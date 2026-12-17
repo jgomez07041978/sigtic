@@ -35,11 +35,7 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/**
- * Lógica de la pantalla "Cuenta Maestra" (alta y edición del catálogo CAT_CUENTAS_MAESTRAS).
- * Los errores se lanzan como NoSuchElementException, igual que en CuentaMaestraServiceImp,
- * para que el mensaje llegue a la pantalla por el mismo camino.
- */
+
 @Service
 public class CuentaMaestraCatalogoServiceImp implements CuentaMaestraCatalogoService {
 
@@ -255,7 +251,7 @@ public class CuentaMaestraCatalogoServiceImp implements CuentaMaestraCatalogoSer
             throw new NoSuchElementException("La opción debe ser Nuevo o Editar");
         boolean esNuevo = "Nuevo".equalsIgnoreCase(opcion);
 
-        // ---- Limpieza de espacios ----
+        //  Limpieza de espacios
         String numCuenta = limpiar(datos.getNumCuentaMaestra());
         String cveCliente = limpiar(datos.getCveClienteCuentaMaestra());
         String nombreCliente = limpiar(datos.getNombreClienteCuentaMaestra());
@@ -354,6 +350,7 @@ public class CuentaMaestraCatalogoServiceImp implements CuentaMaestraCatalogoSer
             registro = new CatCuentaMaestra();
             registro.setNumCuentaMaestra(numCuenta);
             registro.setFechaRegistro(new Timestamp(new Date().getTime()));
+            registro.setEstatusValidacion("C");
         } else {
             String original = limpiar(request.getNumCuentaMaestraOriginal());
             if (original == null)
@@ -365,6 +362,10 @@ public class CuentaMaestraCatalogoServiceImp implements CuentaMaestraCatalogoSer
             registro = catCuentaMaestraRepository.findById(original)
                     .orElseThrow(() -> new NoSuchElementException("La cuenta maestra no existe"));
             validarAcceso(registro, permitidos);
+
+            if (!puedeEditar(registro))
+                throw new NoSuchElementException("No puede editar una cuenta maestra en estatus "
+                        + descEstadoValidacion(estadoValidacion(registro)));
         }
 
         registro.setCveClienteCuentaMaestra(cveCliente);
@@ -437,6 +438,120 @@ public class CuentaMaestraCatalogoServiceImp implements CuentaMaestraCatalogoSer
             entePublicoRepositorySai.findById(idEntePublico).ifPresent(entes::add);
         }
         return entes;
+    }
+
+    // ============================================================
+    // Flujo de validación: C = Captura, E = Enviado, R = Rechazado, V = Validado
+    // Mismas reglas que las líneas telefónicas.
+    // ============================================================
+
+    private boolean tieneRol(UserDetailsSesion usuario, String nombreRol) {
+        if (usuario.getListaPerfil() == null)
+            return false;
+        return usuario.getListaPerfil().stream()
+                .anyMatch(p -> nombreRol.equalsIgnoreCase(p.getNombrePerfil()));
+    }
+
+    // Una cuenta sin estado se trata como Captura
+    private String estadoValidacion(CatCuentaMaestra cuenta) {
+        String estado = limpiar(cuenta.getEstatusValidacion());
+        return estado == null ? "C" : estado.toUpperCase(Locale.ROOT);
+    }
+
+    private boolean esCapturaORechazado(String estado) {
+        return "C".equals(estado) || "R".equals(estado);
+    }
+
+    private String descEstadoValidacion(String estado) {
+        switch (estado) {
+            case "C":
+                return "Captura";
+            case "E":
+                return "Enviado";
+            case "V":
+                return "Validado";
+            case "R":
+                return "Rechazado";
+            default:
+                return estado;
+        }
+    }
+
+    @Override
+    public boolean puedeEditar(CatCuentaMaestra cuenta) {
+        UserDetailsSesion usuario = usuarioActual();
+        String estado = estadoValidacion(cuenta);
+        boolean rolAdmin = tieneRol(usuario, "ADMIN_SIGTIC");
+        boolean restringidoAEnlace = tieneRol(usuario, "ENLACE_TIC_CUENTA_MAESTRA") && !usuario.isAdministradorSigtic();
+
+        boolean puede = esCapturaORechazado(estado) || (rolAdmin && ("E".equals(estado) || "V".equals(estado)));
+        if (restringidoAEnlace)
+            puede = puede && esCapturaORechazado(estado);
+        return puede;
+    }
+
+    @Override
+    public boolean puedeEnviar(CatCuentaMaestra cuenta) {
+        return esCapturaORechazado(estadoValidacion(cuenta));
+    }
+
+    @Override
+    public boolean puedeValidarRechazar(CatCuentaMaestra cuenta) {
+        return tieneRol(usuarioActual(), "ADMIN_SIGTIC") && "E".equals(estadoValidacion(cuenta));
+    }
+
+    // Busca la cuenta y confirma que el usuario tenga acceso a su dependencia
+    private CatCuentaMaestra buscarParaCambiarEstado(String numCuentaMaestra) {
+        String numero = limpiar(numCuentaMaestra);
+        if (numero == null)
+            throw new NoSuchElementException("No se indicó el número de cuenta maestra");
+
+        CatCuentaMaestra cuenta = catCuentaMaestraRepository.findById(numero)
+                .orElseThrow(() -> new NoSuchElementException("La cuenta maestra no existe"));
+        validarAcceso(cuenta, entesPermitidos(usuarioActual()));
+        return cuenta;
+    }
+
+    private CatCuentaMaestra cambiarEstado(CatCuentaMaestra cuenta, String nuevoEstado) {
+        cuenta.setEstatusValidacion(nuevoEstado);
+        cuenta.setCveUsuarioMtto(usuarioActual().getUsername());
+        cuenta.setNombreAplicacion("SIGTIC");
+        cuenta.setFechaUltimoCambio(new Timestamp(new Date().getTime()));
+        return catCuentaMaestraRepository.save(cuenta);
+    }
+
+    @Override
+    public CatCuentaMaestra enviar(String numCuentaMaestra) {
+        CatCuentaMaestra cuenta = buscarParaCambiarEstado(numCuentaMaestra);
+
+        if (!puedeEnviar(cuenta))
+            throw new NoSuchElementException("Solo se pueden enviar cuentas maestras en estatus Captura o Rechazado");
+
+        return cambiarEstado(cuenta, "E");
+    }
+
+    @Override
+    public CatCuentaMaestra validar(String numCuentaMaestra) {
+        CatCuentaMaestra cuenta = buscarParaCambiarEstado(numCuentaMaestra);
+
+        if (!"E".equals(estadoValidacion(cuenta)))
+            throw new NoSuchElementException("Solo se pueden validar cuentas maestras en estatus Enviado");
+        if (!puedeValidarRechazar(cuenta))
+            throw new NoSuchElementException("Solo el Administrador SIGTIC puede validar cuentas maestras");
+
+        return cambiarEstado(cuenta, "V");
+    }
+
+    @Override
+    public CatCuentaMaestra rechazar(String numCuentaMaestra) {
+        CatCuentaMaestra cuenta = buscarParaCambiarEstado(numCuentaMaestra);
+
+        if (!"E".equals(estadoValidacion(cuenta)))
+            throw new NoSuchElementException("Solo se pueden rechazar cuentas maestras en estatus Enviado");
+        if (!puedeValidarRechazar(cuenta))
+            throw new NoSuchElementException("Solo el Administrador SIGTIC puede rechazar cuentas maestras");
+
+        return cambiarEstado(cuenta, "R");
     }
 
     @Override

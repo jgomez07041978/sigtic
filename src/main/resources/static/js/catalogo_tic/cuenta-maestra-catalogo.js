@@ -86,6 +86,8 @@ $(document).ready(function () {
         $('#titleFormCtaMaestra').text('Nueva cuenta maestra');
         $('#numCuentaMaestraCtaMaestra').prop('readonly', false);
         $('#dlgModalFormCtaMaestra').modal('show');
+        $('#cveClienteCtaMaestra').val('E133816');
+
 
         await fillSelectGet('/api/entePublico/usuario', '#idEntePublicoCtaMaestra', 'idEntePublico', 'nombreEntePublico', null, null);
 
@@ -306,13 +308,69 @@ function obtieneCuentasMaestrasCat() {
             "url": contexto + '/include/datatables/spanish.json'
         },
         columnDefs: [
-            {targets: 7, orderable: false, className: "text-center"}
+            {targets: 8, orderable: false, className: "text-center"}
         ],
         lengthChange: true,
         select: false
     });
 }
 
+
+// ============================================================
+// Flujo de validación de la cuenta maestra: enviar, validar y rechazar
+// C = Captura, E = Enviado, R = Rechazado, V = Validado
+// ============================================================
+function cambiarEstadoCuentaMaestraCat(accion, numCuentaMaestra, titulo, pregunta, mensajeExito, mensajeError) {
+    Swal.fire({
+        title: titulo,
+        text: pregunta,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonColor: '#3085d6',
+        cancelButtonColor: '#d33',
+        confirmButtonText: 'Si',
+        cancelButtonText: 'No'
+    }).then(async function (result) {
+        if (!result.isConfirmed) return;
+
+        try {
+            onLoading(null);
+            const res = await fetch(contexto + baseCtaMaestraCat + '/' + accion + '/' + encodeURIComponent(numCuentaMaestra),
+                {method: "POST", headers: headersCtaMaestraCat});
+
+            if (res.ok) {
+                Toast.fire({icon: "success", title: mensajeExito});
+                obtieneCuentasMaestrasCat();
+                cargarResumenCuentaMaestra();
+            } else {
+                const respJSON = await res.json();
+                Toast.fire({icon: "error", title: respJSON.message});
+            }
+        } catch (e) {
+            Toast.fire({icon: "error", title: mensajeError});
+        } finally {
+            offLoading(null);
+        }
+    });
+}
+
+function enviarCuentaMaestraCat(numCuentaMaestra) {
+    cambiarEstadoCuentaMaestraCat('enviar', numCuentaMaestra, 'Enviar cuenta maestra',
+        '¿Estás seguro que deseas enviar esta cuenta maestra a validación?',
+        'Cuenta maestra enviada correctamente', 'Error al enviar');
+}
+
+function validarCuentaMaestraCat(numCuentaMaestra) {
+    cambiarEstadoCuentaMaestraCat('validar', numCuentaMaestra, 'Validar cuenta maestra',
+        '¿Estás seguro que deseas validar esta cuenta maestra?',
+        'Cuenta maestra validada correctamente', 'Error al validar');
+}
+
+function rechazarCuentaMaestraCat(numCuentaMaestra) {
+    cambiarEstadoCuentaMaestraCat('rechazar', numCuentaMaestra, 'Rechazar cuenta maestra',
+        '¿Estás seguro que deseas rechazar esta cuenta maestra?',
+        'Cuenta maestra rechazada', 'Error al rechazar');
+}
 
 // Formulario
 function reiniciarDomicilioUbicacionCtaMaestra() {
@@ -633,13 +691,10 @@ async function seleccionarUsuarioResponsableCm(idUsuario) {
     }
 }
 
-// ============================================================
-// TABLERO DE CUENTAS MAESTRAS Y VENTANAS DESPLEGABLES
+// TABLERO
 //   Pantalla 1: tablero por dependencia (Vigente / Histórico / Total)
-//   Ventana 2 : cuentas maestras de una dependencia
-//   Ventana 3 : líneas telefónicas o servicios especiales de una cuenta
-// Al cerrar una ventana se regresa a la anterior.
-// ============================================================
+//   Ventana 2 : cuentas maestras
+//   Ventana 3 : líneas telefónicas
 let solicitudResumenCuentaMaestra;
 let solicitudCuentasDependencia;
 let solicitudDetalleCuentaMaestra;
@@ -715,7 +770,7 @@ function opcionesTablaCm(extra) {
     }, extra || {});
 }
 
-// Paginado en la parte de arriba de la tabla (el de abajo ya lo trae DataTables).
+// Paginado en la parte de arriba de la tabla
 function enlazarPaginadoSuperior(tabla, contenedor) {
     const nav = $('<div class="d-flex align-items-center justify-content-end gap-1 mb-2">');
     $(contenedor).empty().append(nav);
@@ -747,9 +802,7 @@ function enlazarPaginadoSuperior(tabla, contenedor) {
     actualizar();
 }
 
-// ============================================================
 // PANTALLA 1: tablero
-// ============================================================
 async function cargarResumenCuentaMaestra() {
     if (!document.getElementById('resumenCuentaMaestra')) return;
 
@@ -1007,10 +1060,9 @@ function dibujarResumenCuentaMaestra(filas) {
     grafica.render();
 }
 
-// ============================================================
-// VENTANA 2: cuentas maestras de una dependencia
+// VENTANA 2: cuentas maestras
 // estado: 0 = vigentes, 1 = históricas, 2 = total
-// ============================================================
+
 function cuentaCoincideConEstado(fila, estado) {
     if (estado === 0) return fila.estatus === 'VIG';
     if (estado === 1) return fila.estatus === 'HIS' || fila.estatus === 'NOV';
@@ -1112,10 +1164,14 @@ async function cargarCuentasDependenciaCm(dependencia, estado) {
                 : 'No disponible').appendTo(renglon);
 
             // 4. Ubicación y referencia
-            const ubicacion = [
+            const partesUbicacion = [
                 decodificarTextoHTML(fila.ubicacion),
                 decodificarTextoHTML(fila.referencia)
-            ].filter(Boolean).join(' - ');
+            ].map(texto => (texto || '').trim()).filter(Boolean);
+            const ubicacion = partesUbicacion
+                .filter((texto, indice) => partesUbicacion.findIndex(
+                    otro => otro.toLowerCase() === texto.toLowerCase()) === indice)
+                .join(' - ');
             $('<td>').text(ubicacion || 'No disponible').appendTo(renglon);
 
             // 5. RFC del cliente

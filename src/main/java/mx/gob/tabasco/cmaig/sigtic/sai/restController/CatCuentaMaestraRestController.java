@@ -66,6 +66,26 @@ public class CatCuentaMaestraRestController {
         return valor == null ? "" : HtmlUtils.htmlEscape(valor);
     }
 
+    private String descripcionValidacion(String estado) {
+        if (estado == null || estado.trim().isEmpty() || "C".equalsIgnoreCase(estado)) return "Captura";
+        if ("E".equalsIgnoreCase(estado)) return "Enviado";
+        if ("V".equalsIgnoreCase(estado)) return "Validado";
+        if ("R".equalsIgnoreCase(estado)) return "Rechazado";
+        return estado;
+    }
+
+    // Botón de acción de la tabla: llama a la función de JavaScript indicada con el número de cuenta
+    private String botonAccion(String funcion, String numCuenta, String clase, String titulo, String icono) {
+        // Serializa y escapa el argumento para el atributo HTML.
+        String argumento = JSONArray.toJSONString(java.util.Collections.singletonList(numCuenta));
+        argumento = argumento.substring(1, argumento.length() - 1);
+
+        return "<button type=\"button\" class=\"btn " + clase + " btn-sm\" "
+                + "title=\"" + titulo + "\" aria-label=\"" + titulo + "\" onclick=\""
+                + HtmlUtils.htmlEscape(funcion + "(" + argumento + ")")
+                + "\"><i class=\"bi " + icono + "\"></i></button>";
+    }
+
     private String descripcionEstatus(String estatus) {
         if ("VIG".equals(estatus)) return "Vigente";
         if ("HIS".equals(estatus)) return "Histórico";
@@ -98,21 +118,24 @@ public class CatCuentaMaestraRestController {
 
             fila.add(texto(descripcionEstatus(cuenta.getCveEstatus())));
 
-            String accion = "";
-            if (Boolean.TRUE.equals(permisos.getEditar())) {
-                // Serializa y escapa el argumento para el atributo HTML.
-                String argumento = JSONArray.toJSONString(
-                        java.util.Collections.singletonList(
-                                cuenta.getNumCuentaMaestra()));
-                argumento = argumento.substring(1, argumento.length() - 1);
+            fila.add(texto(descripcionValidacion(cuenta.getEstatusValidacion())));
 
-                accion = "<button type=\"button\" "
-                        + "class=\"btn btn-success btn-sm\" "
-                        + "title=\"Editar\" onclick=\""
-                        + HtmlUtils.htmlEscape(
-                        "editarCuentaMaestraCat(" + argumento + ")")
-                        + "\"><i class=\"bi bi-pencil-square\"></i></button>";
+            // Botones según el estado y el rol: editar, enviar, validar y rechazar
+            String accion = "";
+            boolean puedeEditarPerfil = Boolean.TRUE.equals(permisos.getEditar());
+            if (puedeEditarPerfil && cuentaMaestraCatalogoService.puedeEditar(cuenta))
+                accion += botonAccion("editarCuentaMaestraCat", cuenta.getNumCuentaMaestra(),
+                        "btn-success", "Editar", "bi-pencil-square");
+            if (puedeEditarPerfil && cuentaMaestraCatalogoService.puedeEnviar(cuenta))
+                accion += botonAccion("enviarCuentaMaestraCat", cuenta.getNumCuentaMaestra(),
+                        "btn-primary", "Enviar", "bi-send");
+            if (puedeEditarPerfil && cuentaMaestraCatalogoService.puedeValidarRechazar(cuenta)) {
+                accion += botonAccion("validarCuentaMaestraCat", cuenta.getNumCuentaMaestra(),
+                        "btn-success", "Validar", "bi-check-circle");
+                accion += botonAccion("rechazarCuentaMaestraCat", cuenta.getNumCuentaMaestra(),
+                        "btn-danger", "Rechazar", "bi-x-circle");
             }
+            accion = "<div class=\"btn-group\">" + accion + "</div>";
 
             fila.add(accion);
             filas.add(fila);
@@ -358,6 +381,24 @@ public class CatCuentaMaestraRestController {
         }
         respuesta.put("entes", entes);
         return respuesta;
+    }
+
+    @PostMapping("/enviar/{numCuenta}")
+    public CatCuentaMaestra enviar(@PathVariable("numCuenta") String numCuenta) {
+        exigir(Boolean.TRUE.equals(getPrivilegios().getEditar()));
+        return cuentaMaestraCatalogoService.enviar(numCuenta);
+    }
+
+    @PostMapping("/validar/{numCuenta}")
+    public CatCuentaMaestra validar(@PathVariable("numCuenta") String numCuenta) {
+        exigir(Boolean.TRUE.equals(getPrivilegios().getEditar()));
+        return cuentaMaestraCatalogoService.validar(numCuenta);
+    }
+
+    @PostMapping("/rechazar/{numCuenta}")
+    public CatCuentaMaestra rechazar(@PathVariable("numCuenta") String numCuenta) {
+        exigir(Boolean.TRUE.equals(getPrivilegios().getEditar()));
+        return cuentaMaestraCatalogoService.rechazar(numCuenta);
     }
 
     @GetMapping("/get/{numCuenta}")

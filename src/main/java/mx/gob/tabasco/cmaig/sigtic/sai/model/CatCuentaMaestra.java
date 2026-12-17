@@ -80,4 +80,7 @@ public class CatCuentaMaestra implements Serializable {
 
     @Column(name = "CURP_RESPONSABLE_CUENTA_MAESTRA", length = 18)
     private String curpResponsableCuentaMaestra;
+
+    @Column(name = "ESTATUS_VALIDACION")
+    private String estatusValidacion;
 }

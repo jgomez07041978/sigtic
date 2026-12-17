@@ -15,27 +15,33 @@ public interface CuentaMaestraCatalogoService {
 
     List<CuentaMaestraResumen> resumirPorDependencia(Long idEntePublico);
 
-    /**
-     * Devuelve las cuentas maestras con sus conteos de líneas telefónicas.
-     * Si se indica una dependencia, limita el resultado a esa dependencia.
-     * También permite consultar cuentas sin dependencia asignada.
-     */
     List<Object[]> contarLineasPorCuentaMaestra(
             Long idEntePublico,
             boolean sinDependencia
     );
 
-    /**
-     * Cantidad de servicios especiales por cuenta maestra (numero de cuenta, estatus, cantidad).
-     * Si la tabla de servicios especiales todavia no esta disponible devuelve una lista vacia.
-     */
     List<Object[]> contarServiciosEspecialesPorCuentaMaestra();
 
     List<ServicioEspecial> listarServiciosEspeciales(String numCuentaMaestra, boolean vigentes, boolean historicos);
 
+
     List<EntePublico> obtenerEntesUsuario();
 
     CatCuentaMaestra obtener(String numCuentaMaestra);
+
+    //  Validacion: C = Captura, E = Enviado, R = Rechazado, V = Validado
+
+    CatCuentaMaestra enviar(String numCuentaMaestra);
+
+    CatCuentaMaestra validar(String numCuentaMaestra);
+
+    CatCuentaMaestra rechazar(String numCuentaMaestra);
+
+    boolean puedeEditar(CatCuentaMaestra cuenta);
+
+    boolean puedeEnviar(CatCuentaMaestra cuenta);
+
+    boolean puedeValidarRechazar(CatCuentaMaestra cuenta);
 
     CatCuentaMaestra guardar(GuardarCuentaMaestraRequest request);
 }
