@@ -68,6 +68,11 @@ class DirectorioServiceConfigurationTest {
             DirectorioUnidadesExcelServiceImp.class, DirectorioPublicoRestController.class,
             DirectorioExtensionServiceImp.class})
     static class Dependencies {
+        @Bean
+        UsuarioFotoService usuarioFotoService() {
+            return mock(UsuarioFotoService.class);
+        }
+
         @Bean("catalogo")
         EntityManagerFactory catalogoEntityManagerFactory() {
             return mock(EntityManagerFactory.class);
