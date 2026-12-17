@@ -8,7 +8,7 @@ import java.io.Serializable;
 
 @Data
 @Table
-@Entity(name = "VIEW_USUARIOS_PLANTILLAS")
+@Entity(name = "SAG_USUARIOS_PLANTILLAS_VIEW")
 public class UsuarioPlantilla implements Serializable {
 
     @Id
