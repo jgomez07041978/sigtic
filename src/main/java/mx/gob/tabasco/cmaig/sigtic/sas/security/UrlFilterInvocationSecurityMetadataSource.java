@@ -96,6 +96,9 @@ public class UrlFilterInvocationSecurityMetadataSource  implements FilterInvocat
 
         if (isAuteticated) {
 
+            if (new AntPathRequestMatcher("/api/directorio/contactos/*/extension").matches(request))
+                return SecurityConfig.createList("ADMIN_SIGTIC");
+
             UserDetailsSesion userDetails = (UserDetailsSesion) authentication.getPrincipal();
 
             if (new AntPathRequestMatcher("/api/**").matches(request))

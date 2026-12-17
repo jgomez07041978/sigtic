@@ -13,6 +13,8 @@ class DirectorioContactoTest {
                 21L, "Ente", 11L, "Unidad", "00993", "001", "contacto@example.test", "HIS");
         JsonNode json = new ObjectMapper().valueToTree(contact);
         assertEquals(11, json.size());
+        assertEquals(1L, json.path("id").asLong());
+        assertFalse(json.has("idUsuarioEntePublico"));
         assertEquals("Ána María López", json.path("nombreCompleto").asText());
         assertEquals("00993", json.path("telefono").asText());
         assertEquals("001", json.path("extension").asText());

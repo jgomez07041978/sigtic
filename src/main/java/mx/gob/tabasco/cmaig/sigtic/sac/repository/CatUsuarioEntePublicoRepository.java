@@ -29,7 +29,9 @@ public interface CatUsuarioEntePublicoRepository extends CrudRepository<CatUsuar
             "c.numTelefonoInstitucional, c.numeroExtensionInstitucional, c.correoInstitucional) " +
             "FROM CatUsuarioEntePublico c JOIN c.catUsuario p JOIN c.entePublico e " +
             "LEFT JOIN c.unidadAdministrativa u " +
-            "WHERE e.idEntePublico = :idEntePublico AND c.cveEstatus IN ('VIG', 'HIS')")
+            "WHERE e.idEntePublico = :idEntePublico AND e.cveEstatus = 'VIG' " +
+            "AND c.cveEstatus = 'VIG' AND p.cveEstatus = 'VIG' " +
+            "AND (u.idUnidadAdministrativa IS NULL OR u.estatus = 'VIG')")
     List<DirectorioUsuarioExcel> findUsuariosDirectorioPorEnte(@Param("idEntePublico") Long idEntePublico);
 
     @RestResource(exported = false)
@@ -40,7 +42,8 @@ public interface CatUsuarioEntePublicoRepository extends CrudRepository<CatUsuar
             "FROM CatUsuarioEntePublico c JOIN c.catUsuario p JOIN c.entePublico e " +
             "JOIN c.unidadAdministrativa u " +
             "WHERE e.idEntePublico = :idEntePublico AND u.idUnidadAdministrativa = :idUnidadAdministrativa " +
-            "AND u.idEntePublico = :idEntePublico AND c.cveEstatus IN ('VIG', 'HIS')")
+            "AND u.idEntePublico = :idEntePublico AND e.cveEstatus = 'VIG' " +
+            "AND c.cveEstatus = 'VIG' AND p.cveEstatus = 'VIG' AND u.estatus = 'VIG'")
     List<DirectorioUsuarioExcel> findUsuariosDirectorioPorUnidad(@Param("idEntePublico") Long idEntePublico,
             @Param("idUnidadAdministrativa") Long idUnidadAdministrativa);
 

@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta th:if="${directorioAdmin and _csrf != null}" name="directory-csrf-token" th:content="${_csrf.token}">
+    <meta th:if="${directorioAdmin and _csrf != null}" name="directory-csrf-header" th:content="${_csrf.headerName}">
     <title>Directorio Institucional | SIGTIC</title>
     <link rel="icon" th:href="@{/include/imagen/icono.ico}" type="image/x-icon">
     <link th:href="@{/include/bootstrap-5.3.1-dist/css/bootstrap.min.css}" rel="stylesheet">
@@ -187,9 +189,21 @@
             </div>
             <div class="modal-body p-0">
                 <div id="directoryDetailFields"></div>
+                <div th:if="${directorioAdmin}" id="directoryExtensionEditor" class="p-3 border-top">
+                    <button id="directoryExtensionEdit" type="button" class="btn btn-outline-primary btn-sm">Editar extensión</button>
+                    <form id="directoryExtensionForm" class="mt-2" hidden>
+                        <label for="directoryExtensionValue" class="form-label">Extensión institucional</label>
+                        <input id="directoryExtensionValue" class="form-control" type="text" inputmode="numeric"
+                               maxlength="20" pattern="[0-9]*" aria-describedby="directoryExtensionHint">
+                        <p id="directoryExtensionHint" class="small text-secondary">Hasta 20 dígitos. Deja el campo vacío para quitar la extensión.</p>
+                        <button id="directoryExtensionSave" type="submit" class="btn btn-primary btn-sm">Guardar</button>
+                        <button id="directoryExtensionCancel" type="button" class="btn btn-secondary btn-sm">Cancelar</button>
+                    </form>
+                    <p id="directoryExtensionStatus" class="mt-2 mb-0" role="status" aria-live="polite" hidden></p>
+                </div>
             </div>
             <div class="modal-footer">
-                <span class="directory-detail-note">Directorio institucional · Solo consulta</span>
+                <span class="directory-detail-note" th:text="${directorioAdmin ? 'Directorio institucional' : 'Directorio institucional · Solo consulta'}">Directorio institucional · Solo consulta</span>
                 <button type="button" class="btn directory-search" data-bs-dismiss="modal">Cerrar</button>
             </div>
         </div>

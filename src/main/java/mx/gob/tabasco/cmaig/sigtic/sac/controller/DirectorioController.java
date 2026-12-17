@@ -29,6 +29,8 @@ public class DirectorioController {
         boolean authenticated = authentication != null && authentication.isAuthenticated()
                 && !(authentication instanceof AnonymousAuthenticationToken);
         model.addAttribute("directorioAuthenticated", authenticated);
+        model.addAttribute("directorioAdmin", authenticated && authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN_SIGTIC".equals(authority.getAuthority())));
         if (authenticated) {
             UserDetailsSesion user = authentication.getPrincipal() instanceof UserDetailsSesion
                     ? (UserDetailsSesion) authentication.getPrincipal() : null;

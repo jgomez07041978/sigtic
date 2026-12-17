@@ -171,14 +171,14 @@ class DirectorioPublicoIntegrationTest {
 
     @Test
     @Transactional("catalogosTransactionManager")
-    void usersExcelIncludesHistoricalAndUnassignedContactsButNeverPrivateDataOrFormulas() throws Exception {
+    void usersExcelIncludesCurrentUnassignedContactsButNeverHistoricalPrivateDataOrFormulas() throws Exception {
         JdbcTemplate jdbc = new JdbcTemplate(datasource);
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM CAT_USUARIO_ENTE_PUBLICO c JOIN CAT_USUARIOS p ON p.ID_USUARIO=c.ID_USUARIO WHERE c.ID_USUARIO_ENTE_PUBLICO=900001 AND c.ID_ENTE_PUBLICO=900001 AND p.ID_USUARIO=900001 AND p.RFC_USUARIO LIKE 'DEMO%'", Integer.class));
         jdbc.update("UPDATE CAT_USUARIOS SET NOMBRE_USUARIO='=NombreExcel',SEGUNDO_NOMBRE_USUARIO=NULL,"
                 + "APELLIDO_PATERNO_USUARIO=NULL,APELLIDO_MATERNO_USUARIO=NULL,"
                 + "CORREO_PERSONAL_USUARIO='privado-usuarios@example.invalid',CURP_USUARIO='CURP_PRIVADO_XLSX',"
                 + "NUM_CELULAR_PERSONAL_USUARIO='PRIVADO_XLSX' WHERE ID_USUARIO=900001");
-        jdbc.update("UPDATE CAT_USUARIO_ENTE_PUBLICO SET CVE_ESTATUS='HIS',ID_UNIDAD_ADMINISTRATIVA=NULL,"
+        jdbc.update("UPDATE CAT_USUARIO_ENTE_PUBLICO SET CVE_ESTATUS='VIG',ID_UNIDAD_ADMINISTRATIVA=NULL,"
                 + "DESC_CARGO='=1+1',CORREO_INSTITUCIONAL='institucional-usuarios@example.invalid',"
                 + "NUM_TELEFONO_INSTITUCIONAL='009931234567',NUM_EXTENSION_INSTITUCIONAL='0009' WHERE ID_USUARIO_ENTE_PUBLICO=900001");
         String rfc = jdbc.queryForObject("SELECT RFC_USUARIO FROM CAT_USUARIOS WHERE ID_USUARIO=900001", String.class);
@@ -203,6 +203,12 @@ class DirectorioPublicoIntegrationTest {
                         assertFalse(value.contains(forbidden));
                 }
             }
+        }
+        jdbc.update("UPDATE CAT_USUARIO_ENTE_PUBLICO SET CVE_ESTATUS='HIS' WHERE ID_USUARIO_ENTE_PUBLICO=900001");
+        try (Workbook workbook = descargarUsuarios("900001")) {
+            for (Row row : workbook.getSheetAt(0))
+                if (row.getRowNum() >= 4)
+                    assertNotEquals("=NombreExcel", row.getCell(1).getStringCellValue());
         }
     }
 
@@ -557,19 +563,19 @@ class DirectorioPublicoIntegrationTest {
 
     @Test
     @Transactional("catalogosTransactionManager")
-    void historicalFilterAndAccentedFullNameWorkWithoutPersistingChanges() throws Exception {
+    void historicalContactsRemainExcludedEvenWithExplicitHistoricalFilter() throws Exception {
         JdbcTemplate jdbc = new JdbcTemplate(datasource);
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM CAT_USUARIOS WHERE ID_USUARIO=900001 AND RFC_USUARIO LIKE 'DEMO%'", Integer.class));
         jdbc.update("UPDATE CAT_USUARIOS SET NOMBRE_USUARIO='Álvaro',SEGUNDO_NOMBRE_USUARIO=NULL,"
                 + "APELLIDO_PATERNO_USUARIO='Núñez',APELLIDO_MATERNO_USUARIO=NULL WHERE ID_USUARIO=900001");
         jdbc.update("UPDATE CAT_USUARIO_ENTE_PUBLICO SET CVE_ESTATUS='HIS',DESC_CARGO='Puesto de prueba',"
                 + "NUM_TELEFONO_INSTITUCIONAL='9931234567',NUM_EXTENSION_INSTITUCIONAL='4321' WHERE ID_USUARIO_ENTE_PUBLICO=900001");
-        assertTrue(buscar("?estado=HIS").path("content").findValues("id").stream().anyMatch(id -> id.asLong() == 900001L));
+        assertEquals(0, buscar("?estado=HIS").path("totalElements").asInt());
         JsonNode page = buscar("?nombre=alvaro%20nunez&estado=HIS&telefono=1234567&extension=4321");
-        assertEquals(1, page.path("totalElements").asInt());
-        assertEquals("HIS", page.path("content").get(0).path("estado").asText());
-        assertEquals("Puesto de prueba", page.path("content").get(0).path("puesto").asText());
+        assertEquals(0, page.path("totalElements").asInt());
         assertEquals(0, buscar("?nombre=alvaro%20nunez&estado=VIG").path("totalElements").asInt());
+        assertFalse(buscar("?idEntePublico=900001&size=100").path("content").findValues("id").stream()
+                .anyMatch(id -> id.asLong() == 900001L));
     }
 
     @Test

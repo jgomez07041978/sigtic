@@ -40,6 +40,7 @@ class DirectorioControllerTest {
         assertEquals(url, model.get("directorioReturnUrl"));
         assertEquals(label, model.get("directorioReturnLabel"));
         assertEquals("/inicio".equals(url), model.get("directorioAuthenticated"));
+        assertEquals(false, model.get("directorioAdmin"));
         if ("/login".equals(url)) {
             assertFalse(model.containsAttribute("listaMenu"));
             assertFalse(model.containsAttribute("perfil"));
@@ -82,5 +83,19 @@ class DirectorioControllerTest {
         assertEquals("DIRECTORIO", model.get("activarMenu"));
         assertSame(perfil, model.get("perfil"));
         verify(usuarioService).getPerfil();
+    }
+
+    @Test
+    void onlyAuthenticatedExactAdministratorRoleEnablesExtensionEditor() {
+        for (String role : new String[]{"ROLE_ADMIN_SIGTIC", "ROLE_ADMIN", "ROLE_RECURSOS"}) {
+            ExtendedModelMap model = new ExtendedModelMap();
+            controller.usuarios(model, new UsernamePasswordAuthenticationToken("user", null,
+                    Collections.singletonList(new SimpleGrantedAuthority(role))));
+            assertEquals("ROLE_ADMIN_SIGTIC".equals(role), model.get("directorioAdmin"));
+        }
+        ExtendedModelMap anonymousModel = new ExtendedModelMap();
+        controller.usuarios(anonymousModel, new AnonymousAuthenticationToken("test", "visitor",
+                Collections.singletonList(new SimpleGrantedAuthority("ROLE_ADMIN_SIGTIC"))));
+        assertEquals(false, anonymousModel.get("directorioAdmin"));
     }
 }
