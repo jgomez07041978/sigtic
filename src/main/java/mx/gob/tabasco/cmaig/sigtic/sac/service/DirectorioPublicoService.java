@@ -10,8 +10,6 @@ import java.util.Map;
 public interface DirectorioPublicoService {
     Page<DirectorioContacto> buscar(DirectorioFiltro filtro);
 
-    Map<String, Object> opciones();
-
     List<Map<String, Object>> comboEntePublico();
 
     List<Map<String, Object>> comboUnidadAdministrativa();

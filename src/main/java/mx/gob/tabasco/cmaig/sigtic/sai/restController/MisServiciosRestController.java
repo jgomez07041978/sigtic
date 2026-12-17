@@ -81,7 +81,7 @@ public class MisServiciosRestController {
            /* if(userService.getCatEstatusServicio().getIdEstatusServicio()!=4)
                 json.add(userService.getCatEstatusServicio().getEstatusServicio());
             else
-                json.add(userService.getCatEstatusServicio().getEstatusServicio()+" <a href='javascript:void(0);' data-toggle='tooltip' data-placement='top' title='Ver nota de Rechazo' onclick='verNotaRechazo(\""+userService.getNotaRechazo()+"\")'><i class=\"fa-solid fa-eye\"></i></a>");*/
+                json.add(userService.getCatEstatusServicio().getEstatusServicio()  +" <a href='javascript:void(0);' data-toggle='tooltip' data-placement='top' title='Ver nota de Rechazo' onclick='verNotaRechazo(\""+userService.getNotaRechazo()+"\")'><i class=\"fa-solid fa-eye\"></i></a>");*/
 
 
             json.add(userService.getCveEstatus());

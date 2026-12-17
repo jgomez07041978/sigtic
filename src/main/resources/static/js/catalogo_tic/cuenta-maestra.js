@@ -57,7 +57,7 @@ $(document).ready(function () {
         $('#dlgModalFormCuentaMaestra').modal('show');
     });
 
-    $('#idBtnUnidadAdminCtaMaestra').click(function () {
+    $('#idBtnUnidadAdminTelefonos').click(function () {
         $('#modal_arbol_unidad').modal('show');
     });
 
