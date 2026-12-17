@@ -8,6 +8,9 @@ import java.util.List;
 import java.util.Map;
 
 public interface DirectorioPublicoService {
+
+    Map<String, Object> opciones();
+
     Page<DirectorioContacto> buscar(DirectorioFiltro filtro);
 
     List<Map<String, Object>> comboEntePublico();
