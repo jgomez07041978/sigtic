@@ -1,189 +1,192 @@
-var contexto=$("#contextSigtic").val();
+const contextoAceptar = (typeof contextoCr !== "undefined")
+    ? contextoCr
+    : (window.contexto || $("#contextSigtic").val() || "/sigtic");
 
-const  headers= {
-    "X-CSRF-Token":  $('input[name="_csrf"]').val(),
+const headersAceptarCr = {
+    "X-CSRF-Token": $('input[name="_csrf"]').val() || "",
     "Content-type": "application/json; charset=UTF-8"
 };
 
-let tableCartaResponsivaDetalle=null;
+function obtenerMensajeError(error, fallback = "Ocurrió un error inesperado") {
+    if (error && typeof error.message === "string" && error.message.trim() !== "") {
+        return error.message;
+    }
+    return fallback;
+}
 
 $(document).ready(function () {
-    $("#idAceptarCr").prop('checked', false);
-    aceptarCartaResponsiva($("#idCartaResponsiva").val());
-    obtieneCartasResponsivaDetalle($("#idCartaResponsiva").val());
+    const idCartaResponsiva = $("#idCartaResponsiva").val();
 
-    $('#idAceptarCr').on('change', function () {
-        if ($("#idAceptarCr").is(":checked")){
-            $("#motivoRechazo").val("")
-            $("#motivoRechazo").hide();
+    $("#idAceptarCr").prop("checked", false);
+    $("#idRechazarCr").prop("checked", false);
+    $("#motivoRechazo").val("").hide();
+    $("#motivoRechazoLabel").hide();
+
+    if (idCartaResponsiva) {
+        aceptarCartaResponsiva(idCartaResponsiva);
+        obtieneCartasResponsivaDetalle(idCartaResponsiva);
+    }
+
+    $("#idAceptarCr").on("change", function () {
+        if ($(this).is(":checked")) {
+            $("#idRechazarCr").prop("checked", false);
+            $("#motivoRechazo").val("").hide();
             $("#motivoRechazoLabel").hide();
         }
     });
-    $('#idRechazarCr').on('change', function () {
-        if ($("#idRechazarCr").is(":checked")){
+
+    $("#idRechazarCr").on("change", function () {
+        if ($(this).is(":checked")) {
+            $("#idAceptarCr").prop("checked", false);
             $("#motivoRechazo").show();
             $("#motivoRechazoLabel").show();
+        } else {
+            $("#motivoRechazo").val("").hide();
+            $("#motivoRechazoLabel").hide();
         }
     });
-
 });
 
 const aceptarCartaResponsiva = async (idCartaResponsiva) => {
-
-    const options={
+    const options = {
         method: "GET",
-        headers: headers
+        headers: headersAceptarCr
     };
 
     try {
         onLoading(null);
-        const res = await fetch(contexto+'/api/cartaResponsiva/asignarPlantillaCartaResponsivaId/'+idCartaResponsiva, options);
+        const res = await fetch(`${contextoAceptar}/api/cartaResponsiva/asignarPlantillaCartaResponsivaId/${idCartaResponsiva}`, options);
         const respJSON = await res.json();
 
-        if (res.ok){
-            idCartaResponsivaTemp=idCartaResponsiva;
+        if (res.ok) {
+            idCartaResponsivaTemp = idCartaResponsiva;
 
-            $("#idNombreReporte").html("<h3><div class=\"text-center fw-bold\">"+respJSON.catPlantillaReporte.nombreReporte+"</div></h3>");
-            $("#idTitleReporte").html("<h3><div class=\"text-center fw-bold\">"+respJSON.catPlantillaReporte.tituloReporte+"</div></h3>");
-            $("#fechaReporte").html("<div class=\"text-end\">Villahermosa, Tabasco a "+respJSON.fechaActualText+".</div>");
-            $("#folioReporte").html("<div class=\"text-start\"><span class=\"fw-bold\">Folio:</span>"+respJSON.folioCr+"</div>");
-            $("#idCuerpoReporte").html(respJSON.plantillaReporteText);
+            $("#idNombreReporte").html(`<h3><div class="text-center fw-bold">${respJSON.catPlantillaReporte?.nombreReporte || ""}</div></h3>`);
+            $("#idTitleReporte").html(`<h3><div class="text-center fw-bold">${respJSON.catPlantillaReporte?.tituloReporte || ""}</div></h3>`);
+            $("#fechaReporte").html(`<div class="text-end">Villahermosa, Tabasco a ${respJSON.fechaActualText || ""}.</div>`);
+            $("#folioReporte").html(`<div class="text-start"><span class="fw-bold">Folio:</span>${respJSON.folioCr || ""}</div>`);
+            $("#idCuerpoReporte").html(respJSON.plantillaReporteText || "");
 
-
-            $("#idRechazarCr").prop('checked', false);
-            $("#idAceptarCr").prop('checked', false);
-            $("#motivoRechazo").val("");
+            $("#idRechazarCr").prop("checked", false);
+            $("#idAceptarCr").prop("checked", false);
+            $("#motivoRechazo").val("").hide();
+            $("#motivoRechazoLabel").hide();
 
             $("#dlgModalAceptarCr").modal("show");
-
-            offLoading(null);
-        }else{
+        } else {
             Toast.fire({
                 icon: "error",
-                title: respJSON.message
+                title: respJSON.message || "No se pudo cargar la carta responsiva"
             });
-            offLoading(null);
         }
-
-    }catch (e) {
-        var error =  JSON.parse(e.responseText);
-        offLoading(null);
+    } catch (e) {
         Toast.fire({
             icon: "error",
-            title: error.message
+            title: obtenerMensajeError(e, "Error al consultar la carta responsiva")
         });
+    } finally {
+        offLoading(null);
     }
-}
+};
 
 function obtieneCartasResponsivaDetalle(idCartaResponsiva) {
-
-    var formulario={
-        idCartaResponsiva:idCartaResponsiva
+    const formularioBase = {
+        idCartaResponsiva: idCartaResponsiva
     };
 
-    if (tableCartaResponsivaDetalle!=null)
-        tableCartaResponsivaDetalle.clear();
+    const csrfToken = $('input[name="_csrf"]').val();
 
-    tableCartaResponsivaDetalle = new DataTable('#tableCartaResponsivaDetalle', {
+    tableCartaResponsivaDetalle = new DataTable("#tableCartaResponsivaDetalle", {
         responsive: true,
         sPaginationType: "full_numbers",
         bDestroy: true,
-        //paging: false,
         ordering: true,
         ajax: {
-            url: contexto+'/api/cartaResponsiva/getCartaResponsivaLotes',
-            type: 'POST',
-            dataType: 'json',
+            url: `${contextoAceptar}/api/cartaResponsiva/getCartaResponsivaLotes`,
+            type: "POST",
+            dataType: "json",
             contentType: "application/json; charset=utf-8",
-            beforeSend: function(xhr) {
-                xhr.setRequestHeader('X-CSRF-Token', $('input[name="_csrf"]').val())
+            beforeSend: function (xhr) {
+                if (csrfToken) {
+                    xhr.setRequestHeader("X-CSRF-Token", csrfToken);
+                }
             },
             data: function (d) {
-                return JSON.stringify($.extend(formulario, d, {}));
+                return JSON.stringify($.extend({}, formularioBase, d));
             }
         },
         bProcessing: true,
-        bServerSide:false,
-        language:{
-            "url": contexto+'/include/datatables/spanish.json',
+        bServerSide: false,
+        language: {
+            url: `${contextoAceptar}/include/datatables/spanish.json`
         },
         lengthChange: false,
         select: false
     });
-
 }
 
-function confirmarCr(){
+function confirmarCr() {
+    const acepta = $("#idAceptarCr").is(":checked");
+    const rechaza = $("#idRechazarCr").is(":checked");
 
-    if (!$("#idAceptarCr").is(":checked") && !$("#idRechazarCr").is(":checked")){
+    if (!acepta && !rechaza) {
         Toast.fire({
             icon: "warning",
             title: "Seleccione una de las dos opciones de confirmación"
         });
-    }else {
+        return;
+    }
 
-        let titleSave = 'Carta Responsiva';
-        let msgSave = '¿Estás seguro que deseas aceptar la carta responsiva?';
-        let confirmar = true;
+    const titleSave = "Carta Responsiva";
+    let msgSave = "¿Estás seguro que deseas aceptar la carta responsiva?";
 
-        if ($("#idRechazarCr").is(":checked")) {
-
-            if ($("#motivoRechazo").val().trim() == "") {
-                confirmar = false;
-                Toast.fire({
-                    icon: "warning",
-                    title: "Teclee el motivo de rechazo"
-                });
-            }
-            titleSave = 'Carta Responsiva';
-            msgSave = '¿Estás seguro que deseas rechazar la carta responsiva?';
-        }
-
-        if (confirmar) {
-            Swal.fire({
-                title: titleSave,
-                text: msgSave,
-                icon: 'question',
-                showCancelButton: true,
-                confirmButtonColor: '#3085d6',
-                cancelButtonColor: '#d33',
-                confirmButtonText: 'Si',
-                cancelButtonText: "No"
-            }).then(function (result) {
-                if (result.isConfirmed) {
-                    confirmarCrAsync();
-                }
+    if (rechaza) {
+        if ($("#motivoRechazo").val().trim() === "") {
+            Toast.fire({
+                icon: "warning",
+                title: "Teclee el motivo de rechazo"
             });
+            return;
         }
+        msgSave = "¿Estás seguro que deseas rechazar la carta responsiva?";
     }
+
+    Swal.fire({
+        title: titleSave,
+        text: msgSave,
+        icon: "question",
+        showCancelButton: true,
+        confirmButtonColor: "#3085d6",
+        cancelButtonColor: "#d33",
+        confirmButtonText: "Si",
+        cancelButtonText: "No"
+    }).then(function (result) {
+        if (result.isConfirmed) {
+            confirmarCrAsync();
+        }
+    });
 }
+
 const confirmarCrAsync = async () => {
-
-    let funcionConfirmar = "aceptarCrFree";
-    let mensaje = "Se realizó la aceptación correctamente";
-
-    if ($("#idRechazarCr").is(":checked")) {
-        funcionConfirmar = "rechazarCrFree";
-        mensaje = "Se realizó el rechazo correctamente";
-    }
-
+    const esRechazo = $("#idRechazarCr").is(":checked");
+    const funcionConfirmar = esRechazo ? "rechazarCrFree" : "aceptarCrFree";
+    const mensaje = esRechazo ? "Se realizó el rechazo correctamente" : "Se realizó la aceptación correctamente";
 
     const options = {
         method: "PUT",
         body: JSON.stringify({
             idCartaResponsiva: $("#idCartaResponsiva").val(),
-            notaRechazo: $("#motivoRechazo").val()
+            notaRechazo: $("#motivoRechazo").val().trim()
         }),
-        headers: headers
+        headers: headersAceptarCr
     };
+
     try {
         onLoading(null);
-        const res = await fetch(contexto + '/api/cartaResponsiva/' + funcionConfirmar, options);
+        const res = await fetch(`${contextoAceptar}/api/cartaResponsiva/${funcionConfirmar}`, options);
         const respJSON = await res.json();
 
         if (res.ok) {
-            offLoading(null);
-
             $("#btnAceptar").hide();
             $("#rechazoText").hide();
             $("#aceptarText").hide();
@@ -195,29 +198,26 @@ const confirmarCrAsync = async () => {
             });
 
             setTimeout(() => {
-                location.href =getAbsolutePath();
+                location.href = getAbsolutePath();
             }, 500);
-
-
         } else {
             Toast.fire({
                 icon: "error",
-                title: respJSON.message
+                title: respJSON.message || "No se pudo procesar la confirmación"
             });
-            offLoading(null);
         }
     } catch (e) {
-        var error = JSON.parse(e.responseText);
-        offLoading(null);
         Toast.fire({
             icon: "error",
-            title: error.message
+            title: obtenerMensajeError(e, "Error al enviar la confirmación")
         });
+    } finally {
+        offLoading(null);
     }
-}
+};
 
 function getAbsolutePath() {
-    var loc = window.location;
-    var pathName = loc.pathname.substring(0, loc.pathname.lastIndexOf('/') + 1);
+    const loc = window.location;
+    const pathName = loc.pathname.substring(0, loc.pathname.lastIndexOf("/") + 1);
     return loc.href.substring(0, loc.href.length - ((loc.pathname + loc.search + loc.hash).length - pathName.length));
 }

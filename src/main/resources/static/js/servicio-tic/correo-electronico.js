@@ -14,7 +14,7 @@ let ocultar = false;
 
 let table=null;
 
-var coloresText = ['text-primary', 'text-success', 'text-warning', 'text-info', 'text-dark', 'text-light'];
+var coloresText = ['text-primary', 'text-suc cess', 'text-warning', 'text-info', 'text-dark', 'text-light'];
 var colores=['#0d6efd','#ffc107','#198754','#dc3545', '#6f42c1','#0dcaf0', '#BC955C','#235B4E','#1F618D','#fd7e14','#6F7271','#27AE60','#dc3545','#d63384','#6610f2','#198754','#0dcaf0','#2E4053'];
 
 

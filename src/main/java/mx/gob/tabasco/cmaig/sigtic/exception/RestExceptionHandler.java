@@ -1,10 +1,10 @@
 package mx.gob.tabasco.cmaig.sigtic.exception;
 
-
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -19,60 +19,64 @@ import java.util.stream.Collectors;
 @ControllerAdvice
 public class RestExceptionHandler extends ResponseEntityExceptionHandler {
 
+    private static final Logger logger = LoggerFactory.getLogger(RestExceptionHandler.class);
+
     @ExceptionHandler
-    protected ResponseEntity<ErrorResponse> handleException(NoSuchElementException exc){
+    protected ResponseEntity<ErrorResponse> handleException(NoSuchElementException exc) {
         HttpStatus httpStatus = HttpStatus.BAD_REQUEST;
         return buildResponseEntity(httpStatus, exc);
     }
 
     @ExceptionHandler
-    protected ResponseEntity<ErrorResponse> handleException(DuplicateKeyException exc){
+    protected ResponseEntity<ErrorResponse> handleException(DuplicateKeyException exc) {
         HttpStatus httpStatus = HttpStatus.BAD_REQUEST;
         return buildResponseEntity(httpStatus, exc);
     }
 
     @ExceptionHandler
-    protected ResponseEntity<ErrorResponse> handleException(IllegalArgumentException exc){
+    protected ResponseEntity<ErrorResponse> handleException(IllegalArgumentException exc) {
         HttpStatus httpStatus = HttpStatus.BAD_REQUEST;
         return buildResponseEntity(httpStatus, exc);
     }
 
     @ExceptionHandler
-    protected ResponseEntity<ErrorResponse> handleException(InvalidDataException exc){
+    protected ResponseEntity<ErrorResponse> handleException(InvalidDataException exc) {
         HttpStatus httpStatus = HttpStatus.BAD_REQUEST;
-        List<String> errors = exc.getResult().getFieldErrors().stream().map(FieldError::getDefaultMessage).collect(Collectors.toList());
+        List<String> errors = exc.getResult().getFieldErrors().stream()
+                .map(FieldError::getDefaultMessage)
+                .collect(Collectors.toList());
         return buildResponseEntity(httpStatus, new RuntimeException("Los datos enviados son invalidos"), errors);
     }
 
     /*Aplica cuando se envia un argumento invalido. Ejemplo String por Integer*/
     @ExceptionHandler
-    protected ResponseEntity<ErrorResponse> handleException(MethodArgumentTypeMismatchException exc){
+    protected ResponseEntity<ErrorResponse> handleException(MethodArgumentTypeMismatchException exc) {
         HttpStatus httpStatus = HttpStatus.BAD_REQUEST;
         return buildResponseEntity(httpStatus, new RuntimeException("Tipo de Argumento Invalido"));
     }
 
     @ExceptionHandler
-    protected ResponseEntity<ErrorResponse> handleException(Exception exc){
+    protected ResponseEntity<ErrorResponse> handleException(Exception exc) {
+        logger.error("Error no controlado en endpoint REST: {}", exc.getMessage(), exc);
         HttpStatus httpStatus = HttpStatus.INTERNAL_SERVER_ERROR;
         return buildResponseEntity(httpStatus, new RuntimeException("Se presento un problema, reportelo e intente luego"));
     }
 
-    private ResponseEntity<ErrorResponse> buildResponseEntity(HttpStatus httpStatus, Exception exc){
+    private ResponseEntity<ErrorResponse> buildResponseEntity(HttpStatus httpStatus, Exception exc) {
         return buildResponseEntity(httpStatus, exc, null);
     }
 
-
-    private ResponseEntity<ErrorResponse> buildResponseEntity(HttpStatus httpStatus, Exception exc, List<String> errors){
-        ErrorResponse error= new ErrorResponse();
+    private ResponseEntity<ErrorResponse> buildResponseEntity(HttpStatus httpStatus, Exception exc, List<String> errors) {
+        ErrorResponse error = new ErrorResponse();
         error.setMessage(exc.getMessage());
         error.setStatus(httpStatus.value());
         error.setTimestamp(new Date());
         error.setErrors(errors);
 
-        return new ResponseEntity<>(error,httpStatus);
+        return new ResponseEntity<>(error, httpStatus);
     }
 
-    private String buildResponseEntity(HttpStatus httpStatus){
+    private String buildResponseEntity(HttpStatus httpStatus) {
         return "redirect:error_404";
     }
 }

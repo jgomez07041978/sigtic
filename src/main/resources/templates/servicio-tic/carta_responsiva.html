@@ -243,7 +243,7 @@
             </div>
         </section>
 
-        <!-- ===== Formulario Nueva Carta Responsiva (mismos ids y campos) ===== -->
+        <!-- ===== Formulario Nueva Carta Responsiva (mismos ids y campos + tipo de firma) ===== -->
         <section class="section" th:if="${isAdministradorCr}">
             <div class="collapse" id="collapseNuevaCr">
                 <div class="cr-card">
@@ -252,7 +252,7 @@
                         <form id="idFormGenerar" class="cr-form" method="post">
                             <div class="d-grid gap-2">
                                 <div class="row">
-                                    <div class="col-sm-12 col-md-12 col-xl-5 col-xxl-5">
+                                    <div class="col-sm-12 col-md-12 col-xl-4 col-xxl-4">
                                         <div class="form-floating py-2">
                                             <select class="form-select form-select-lg" id="idTipoServicioTic" name="idTipoServicioTic" aria-label="">
                                             </select>
@@ -265,6 +265,16 @@
                                                 <option value="">Seleccione</option>
                                             </select>
                                             <label for="idSubtipoServicioTic"><span class="text-danger fw-bold">*</span> Subtipo de Servicio</label>
+                                        </div>
+                                    </div>
+                                    <div class="col-sm-12 col-md-12 col-xl-4 col-xxl-4">
+                                        <div class="form-floating py-2">
+                                            <select class="form-select form-select-lg" id="tipoFirmaCr" name="tipoFirmaCr" required aria-label="Tipo de firma">
+                                                <option value="">Seleccione</option>
+                                                <option value="AUTOGRAFA">Firma autógrafa</option>
+                                                <option value="EFIRMA">e.firma (E.FITAB)</option>
+                                            </select>
+                                            <label for="tipoFirmaCr"><span class="text-danger fw-bold">*</span> Tipo de firma</label>
                                         </div>
                                     </div>
                                 </div>
@@ -362,6 +372,8 @@
 <th:block th:replace="layout/mainLayout :: script" />
 
 <script type="text/javascript" th:src="@{/js/servicio-tic/carta-responsiva.js}"></script>
+<script type="text/javascript" th:src="@{/js/servicio-tic/carta-responsiva-aceptar.js}"></script>
+<script type="text/javascript" th:src="@{/js/servicio-tic/mi-carta-responsiva.js}"></script>
 
 <!--
   Solo presentación. No cambia llamadas ni datos: toma lo que carta-responsiva.js ya dibuja

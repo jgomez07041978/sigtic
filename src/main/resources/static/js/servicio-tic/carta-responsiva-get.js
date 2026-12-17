@@ -1,46 +1,48 @@
-var contexto=$("#contextSigtic").val();
-
-
-let tableCartaResponsivaDetalle=null;
+const contextoDetalle = $("#contextSigtic").val() || (typeof contexto !== "undefined" ? contexto : "/sigtic");
+let tableCartaResponsivaDetalleLotes = null;
 
 $(document).ready(function () {
-    obtieneCartasResponsivaDetalle($("#idCartaResponsiva").val());
-
+    const idInicial = $("#idCartaResponsiva").val();
+    if (idInicial) {
+        obtieneCartasResponsivaDetalleLotes(idInicial);
+    }
 });
 
-function obtieneCartasResponsivaDetalle(idCartaResponsiva) {
+function obtieneCartasResponsivaDetalleLotes(idCartaResponsiva) {
+    if (!idCartaResponsiva) {
+        return;
+    }
 
-    var formulario={
-        idCartaResponsiva:idCartaResponsiva
+    const paramsBase = {
+        idCartaResponsiva: idCartaResponsiva
     };
 
-    if (tableCartaResponsivaDetalle!=null)
-        tableCartaResponsivaDetalle.clear();
+    const csrfToken = $('input[name="_csrf"]').val() || "";
 
-    tableCartaResponsivaDetalle = new DataTable('#tableCartaResponsivaDetalle', {
+    tableCartaResponsivaDetalleLotes = new DataTable("#tableCartaResponsivaDetalle", {
         sPaginationType: "full_numbers",
         bDestroy: true,
-        //paging: false,
         ordering: true,
+        bProcessing: true,
+        bServerSide: false,
+        lengthChange: false,
+        select: false,
+        language: {
+            url: `${contextoDetalle}/include/datatables/spanish.json`
+        },
         ajax: {
-            url: contexto+'/api/cartaResponsiva/getCartaResponsivaLotes',
-            type: 'POST',
-            dataType: 'json',
+            url: `${contextoDetalle}/api/cartaResponsiva/getCartaResponsivaLotes`,
+            type: "POST",
+            dataType: "json",
             contentType: "application/json; charset=utf-8",
-            beforeSend: function(xhr) {
-                xhr.setRequestHeader('X-CSRF-Token', $('input[name="_csrf"]').val())
+            beforeSend: function (xhr) {
+                if (csrfToken) {
+                    xhr.setRequestHeader("X-CSRF-Token", csrfToken);
+                }
             },
             data: function (d) {
-                return JSON.stringify($.extend(formulario, d, {}));
+                return JSON.stringify($.extend({}, paramsBase, d));
             }
-        },
-        bProcessing: true,
-        bServerSide:false,
-        language:{
-            "url": contexto+'/include/datatables/spanish.json',
-        },
-        lengthChange: false,
-        select: false
+        }
     });
-
 }
