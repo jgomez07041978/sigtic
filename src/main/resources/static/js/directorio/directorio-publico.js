@@ -328,11 +328,103 @@
         });
     }
 
+    function extensionEditor(doc, context, request, saved) {
+        var edit = doc.getElementById("directoryExtensionEdit");
+        if (!edit) return null;
+        var form = doc.getElementById("directoryExtensionForm");
+        var input = doc.getElementById("directoryExtensionValue");
+        var save = doc.getElementById("directoryExtensionSave");
+        var cancel = doc.getElementById("directoryExtensionCancel");
+        var status = doc.getElementById("directoryExtensionStatus");
+        var contact = null;
+        var saving = false;
+        function message(text, failed) {
+            status.textContent = text;
+            status.className = failed ? "mt-2 mb-0 text-danger" : "mt-2 mb-0 text-success";
+            status.hidden = !text;
+        }
+        function reset() {
+            form.hidden = true;
+            edit.hidden = false;
+            input.value = contact ? contact.extension || "" : "";
+        }
+        edit.addEventListener("click", function () {
+            if (!contact || saving) return;
+            reset();
+            message("", false);
+            form.hidden = false;
+            edit.hidden = true;
+            input.focus();
+        });
+        cancel.addEventListener("click", function () {
+            if (!saving) { reset(); message("", false); }
+        });
+        form.addEventListener("submit", function (event) {
+            event.preventDefault();
+            if (!contact || saving) return;
+            var contactId = String(contact.id == null ? "" : contact.id);
+            if (!/^[1-9][0-9]*$/.test(contactId)) {
+                message("No se pudo identificar el contacto. Recarga el directorio.", true);
+                return;
+            }
+            var value = input.value;
+            if (!/^[0-9]{0,20}$/.test(value)) {
+                message("La extensión debe contener hasta 20 dígitos, o quedar vacía.", true);
+                return;
+            }
+            var token = doc.querySelector('meta[name="directory-csrf-token"]');
+            var header = doc.querySelector('meta[name="directory-csrf-header"]');
+            if (!token || !header || !token.content || !header.content) {
+                message("La sesión no permite guardar. Recarga la página.", true);
+                return;
+            }
+            var headers = { "Content-Type": "application/json", Accept: "application/json" };
+            headers[header.content] = token.content;
+            saving = true;
+            save.disabled = cancel.disabled = input.disabled = true;
+            message("Guardando…", false);
+            var selected = contact;
+            return Promise.resolve().then(function () {
+                return request(context + "/api/directorio/contactos/" + encodeURIComponent(contactId)
+                    + "/extension", { method: "PATCH", credentials: "same-origin", headers: headers,
+                    body: JSON.stringify({ extension: value }) });
+            }).then(function (response) {
+                if (!response.ok || response.redirected) {
+                    throw new Error(response.status === 403 || response.redirected
+                        ? "No tienes permiso para guardar o la sesión expiró."
+                        : response.status === 404 ? "El contacto ya no está vigente."
+                        : "No se pudo guardar la extensión. Intenta de nuevo.");
+                }
+                return response.json();
+            }).then(function (data) {
+                selected.extension = data.extension;
+                reset();
+                message("Extensión guardada.", false);
+                saved(selected);
+            }).catch(function (failure) {
+                message(failure.message, true);
+            }).then(function () {
+                saving = false;
+                save.disabled = cancel.disabled = input.disabled = false;
+            });
+        });
+        return {
+            open: function (value) {
+                if (saving) return false;
+                contact = value;
+                reset();
+                message("", false);
+                return true;
+            },
+            isSaving: function () { return saving; }
+        };
+    }
+
     if (typeof module !== "undefined" && module.exports) {
         module.exports = { query: query, telefonoExtension: telefonoExtension, summary: summary,
             pageNumbers: pageNumbers, renderPagination: renderPagination, emailLink: emailLink,
             contactRow: contactRow, contactInitials: contactInitials, contactDetail: contactDetail,
-            unitTree: unitTree, normalizeSearch: normalizeSearch };
+            unitTree: unitTree, normalizeSearch: normalizeSearch, extensionEditor: extensionEditor };
     }
     if (typeof document === "undefined") return;
 
@@ -349,6 +441,13 @@
     var units = [];
     var requestId = 0;
     var modal = new bootstrap.Modal(document.getElementById("directoryDetail"));
+    var editor = extensionEditor(document, context, fetch, function (contact) {
+        renderDetail(contact);
+        load(currentPage ? currentPage.number : 0);
+    });
+    if (editor) document.getElementById("directoryDetail").addEventListener("hide.bs.modal", function (event) {
+        if (editor.isSaving()) event.preventDefault();
+    });
     var unitModalElement = document.getElementById("directoryUnitModal");
     var unitModal = new bootstrap.Modal(unitModalElement);
     var unitSearch = document.getElementById("directoryUnitSearch");
@@ -439,10 +538,15 @@
         }
     }
 
-    function showDetail(contact) {
+    function renderDetail(contact) {
         var fields = document.getElementById("directoryDetailFields");
         fields.replaceChildren();
         fields.appendChild(contactDetail(document, contact));
+    }
+
+    function showDetail(contact) {
+        if (editor && !editor.open(contact)) return;
+        renderDetail(contact);
         modal.show();
     }
 
