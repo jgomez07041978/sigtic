@@ -883,10 +883,9 @@ const enviarCartaResponsiva = async (idCartaResponsiva) =>{
 
     let tipo;
     if (hayE && hayA) {
-        const opcion = (valor, titulo, detalle, icono) =>
+        const opcion = (valor, titulo, detalle) =>
             '<label class="tipo-firma-opcion">' +
             '<input type="radio" name="tipoFirma" value="' + valor + '">' +
-            '<span class="tipo-firma-icono">' + icono + '</span>' +
             '<span class="tipo-firma-texto"><b>' + titulo + '</b><small>' + detalle + '</small></span>' +
             '</label>';
         const sel = await Swal.fire({
@@ -904,8 +903,8 @@ const enviarCartaResponsiva = async (idCartaResponsiva) =>{
                 '</style>' +
                 '<p style="margin:0 0 6px;font-size:15px;color:#6c757d">¿Qué carta responsiva desea enviar?</p>' +
                 '<div class="tipo-firma-lista">' +
-                opcion("A", "Firma autógrafa", "Se imprime y se firma de forma manual", "&#9997;&#65039;") +
-                opcion("E", "Firma electrónica (e.firma)", "Se firma con la e.firma, sin impresión", "&#128273;") +
+                opcion("A", "Firma autógrafa", "Se imprime y se firma de forma manual") +
+                opcion("E", "Firma electrónica (e.firma)", "Se firma con la e.firma, sin impresión") +
                 '</div>',
             width: 460,
             focusConfirm: false,

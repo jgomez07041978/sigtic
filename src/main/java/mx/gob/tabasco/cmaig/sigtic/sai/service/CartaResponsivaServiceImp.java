@@ -784,14 +784,14 @@ public class CartaResponsivaServiceImp implements CartaResponsivaService{
         File file = ResourceUtils.getFile(ResourceUtils.CLASSPATH_URL_PREFIX + "static/jasper/"+nombreReporte);
         InputStream in = new FileInputStream(file);
 
-        File file2 = ResourceUtils.getFile(ResourceUtils.CLASSPATH_URL_PREFIX + "static/jasper/carta_responsiva_anexo.jasper");
-        InputStream in2 = new FileInputStream(file2);
+        // ANEXO DESACTIVADO: File file2 = ResourceUtils.getFile(ResourceUtils.CLASSPATH_URL_PREFIX + "static/jasper/carta_responsiva_anexo.jasper");
+        // ANEXO DESACTIVADO: InputStream in2 = new FileInputStream(file2);
 
         JasperPrint jasperPrintPrincipal = JasperFillManager.fillReport(in,parametrosReporte, new JRBeanCollectionDataSource(lista));
         jasperPrintList.add(jasperPrintPrincipal);
 
-        JasperPrint jasperPrintAnexo = JasperFillManager.fillReport(in2,parametrosReporte2, new JRBeanCollectionDataSource(listaCrDetalle));
-        jasperPrintList.add(jasperPrintAnexo);
+        // ANEXO DESACTIVADO: JasperPrint jasperPrintAnexo = JasperFillManager.fillReport(in2,parametrosReporte2, new JRBeanCollectionDataSource(listaCrDetalle));
+        // ANEXO DESACTIVADO: jasperPrintList.add(jasperPrintAnexo);
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         JRPdfExporter exporter = new JRPdfExporter();
@@ -1597,12 +1597,12 @@ public class CartaResponsivaServiceImp implements CartaResponsivaService{
             jasperPrintList.add(jasperPrintPrincipal);
 
 
-            File file2 = ResourceUtils.getFile(ResourceUtils.CLASSPATH_URL_PREFIX + "static/jasper/carta_responsiva_anexo.jasper");
-            InputStream in2 = new FileInputStream(file2);
+            // ANEXO DESACTIVADO: File file2 = ResourceUtils.getFile(ResourceUtils.CLASSPATH_URL_PREFIX + "static/jasper/carta_responsiva_anexo.jasper");
+            // ANEXO DESACTIVADO: InputStream in2 = new FileInputStream(file2);
 
 
-            JasperPrint jasperPrintAnexo = JasperFillManager.fillReport(in2,parametrosReporte2, new JRBeanCollectionDataSource(listaCrDetalle));
-            jasperPrintList.add(jasperPrintAnexo);
+            // ANEXO DESACTIVADO: JasperPrint jasperPrintAnexo = JasperFillManager.fillReport(in2,parametrosReporte2, new JRBeanCollectionDataSource(listaCrDetalle));
+            // ANEXO DESACTIVADO: jasperPrintList.add(jasperPrintAnexo);
 
 
 
@@ -1779,9 +1779,9 @@ public class CartaResponsivaServiceImp implements CartaResponsivaService{
         InputStream in = new FileInputStream(file);
         jasperPrintList.add(JasperFillManager.fillReport(in, parametrosReporte, new JRBeanCollectionDataSource(lista)));
 
-        File file2 = ResourceUtils.getFile(ResourceUtils.CLASSPATH_URL_PREFIX + "static/jasper/carta_responsiva_anexo.jasper");
-        InputStream in2 = new FileInputStream(file2);
-        jasperPrintList.add(JasperFillManager.fillReport(in2, parametrosReporte2, new JRBeanCollectionDataSource(listaCrDetalle)));
+        // ANEXO DESACTIVADO: File file2 = ResourceUtils.getFile(ResourceUtils.CLASSPATH_URL_PREFIX + "static/jasper/carta_responsiva_anexo.jasper");
+        // ANEXO DESACTIVADO: InputStream in2 = new FileInputStream(file2);
+        // ANEXO DESACTIVADO: jasperPrintList.add(JasperFillManager.fillReport(in2, parametrosReporte2, new JRBeanCollectionDataSource(listaCrDetalle)));
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         JRPdfExporter exporter = new JRPdfExporter();
