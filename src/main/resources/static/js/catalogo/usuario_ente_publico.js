@@ -9,6 +9,7 @@ var idUbicacionTemp=-1;
 
 
 let tableUSer=null;
+let categoriasUsuarioRequest = Promise.resolve();
 
 
 $(document).ready(function(){
@@ -52,7 +53,7 @@ $(document).ready(function(){
         getUnidadesAdmin();
         getUnidadesAdminPptal();
         getDomicilioEntePublico($('#idEntePublico').val());
-        getCatagorias($("#idEntePublico").val());
+        categoriasUsuarioRequest = getCatagorias($("#idEntePublico").val());
     });
 
     $('#idNuevoUsuario').click(function () {
@@ -651,7 +652,8 @@ function seleccionarUsuario(idUsuario) {
         beforeSend: function (xhr) {
             xhr.setRequestHeader('X-CSRF-Token', $('input[name="_csrf"]').val())
         },
-        success: function (response) {
+        success: async function (response) {
+            await categoriasUsuarioRequest;
             habilitar_elementos();
             if (response.idUsuarioEntePublico!=null){
                 $("#idUsuarioEntePublico").val(response.idUsuarioEntePublico);
@@ -665,7 +667,7 @@ function seleccionarUsuario(idUsuario) {
                 $("#telefonoInstitucional").val(response.numTelefonoInstitucional);
                 $("#extensionInstitucional").val(response.numeroExtensionInstitucional);
 
-                $("#puesto").val(response.puesto);
+                $("#puesto").val(response.puesto || "");
 
                 $("#idCategoria").val("");
                 if (response.categoria!=null) {
@@ -796,9 +798,11 @@ async function fillSelectGetInterno(relativeUrl,idElemento, value, descripcion, 
 
 function getCatagorias(idPadre,callback){
     if (idPadre!=null)
-        fillSelectGetInterno('/api/catalogo/tic/getCategoria', '#idCategoria','idCategoriaUsuario','nombreCategoriaUsuario',idPadre, callback, "categoria");
-    else
+        return fillSelectGetInterno('/api/catalogo/tic/getCategoria', '#idCategoria','idCategoriaUsuario','nombreCategoriaUsuario',idPadre, callback, "categoria");
+    else {
         $('#idCategoria').empty();
+        return Promise.resolve();
+    }
 }
 
 
@@ -933,7 +937,8 @@ function editarUsuario(idUsuarioEntePublico){
         beforeSend: function(xhr) {
             xhr.setRequestHeader('X-CSRF-Token', $('input[name="_csrf"]').val())
         },
-        success: function(response) {
+        success: async function(response) {
+            await categoriasUsuarioRequest;
 
             habilitar_elementos();
             if (response.idUsuarioEntePublico!=null){
@@ -948,7 +953,7 @@ function editarUsuario(idUsuarioEntePublico){
                 $("#telefonoInstitucional").val(response.numTelefonoInstitucional);
                 $("#extensionInstitucional").val(response.numeroExtensionInstitucional);
 
-                $("#puesto").val(response.puesto);
+                $("#puesto").val(response.puesto || "");
 
                 if (response.categoria!=null) {
                     $("#idCategoria").val(response.categoria.idCategoriaUsuario);

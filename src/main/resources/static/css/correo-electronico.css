@@ -1,0 +1,86 @@
+#tableCorreoElectronicos .btn-correo-action {
+    color: #fff;
+    background-color: #950C45;
+    border-color: #950C45;
+}
+
+#tableCorreoElectronicos .btn-correo-action:hover,
+#tableCorreoElectronicos .btn-correo-action:focus {
+    color: #fff;
+    background-color: #760937;
+    border-color: #760937;
+}
+
+#tableCorreoElectronicos .btn-correo-action:focus-visible {
+    outline: 3px solid rgba(149, 12, 69, 0.3);
+    outline-offset: 2px;
+}
+
+.correo-electronico-page .btn-primary {
+    color: #fff;
+    background-color: #950C45;
+    border-color: #950C45;
+}
+
+.correo-electronico-page .btn-primary:hover,
+.correo-electronico-page .btn-primary:focus,
+.correo-electronico-page .btn-primary:active {
+    color: #fff;
+    background-color: #760937;
+    border-color: #760937;
+}
+
+.correo-electronico-page .btn-primary:focus-visible {
+    outline: 3px solid rgba(149, 12, 69, 0.3);
+    outline-offset: 2px;
+}
+
+.correo-unidad-search {
+    width: min(22rem, 48%);
+}
+
+.correo-unidad-search .input-group-text {
+    color: #950C45;
+    background-color: #fff;
+}
+
+.correo-unidad-search .form-control:focus {
+    border-color: #950C45;
+    box-shadow: 0 0 0 0.2rem rgba(149, 12, 69, 0.2);
+}
+
+#tableCorreoGroup tbody tr.correo-unidad-no-match {
+    display: none !important;
+}
+
+#tableCorreoGroup thead tr:not(:first-child) td {
+    color: #fff !important;
+    background-color: #B54A70 !important;
+    border-color: #B54A70 !important;
+}
+
+.correo-electronico-page .pagination .page-link {
+    color: #B54A70;
+}
+
+.correo-electronico-page .pagination .page-item.active .page-link,
+.correo-electronico-page .pagination .page-item.active .page-link:hover,
+.correo-electronico-page .pagination .page-item.active .page-link:focus {
+    color: #fff;
+    background-color: #B54A70;
+    border-color: #B54A70;
+}
+
+.correo-electronico-page .pagination .page-link:hover,
+.correo-electronico-page .pagination .page-link:focus {
+    color: #8F3152;
+    background-color: #F8E9EE;
+    border-color: #DDAABA;
+    box-shadow: 0 0 0 0.15rem rgba(181, 74, 112, 0.2);
+}
+
+@media (max-width: 576px) {
+    .correo-unidad-search {
+        width: 100%;
+    }
+}
