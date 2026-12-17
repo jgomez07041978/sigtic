@@ -30,14 +30,16 @@ class DirectorioUsuariosExcelServiceTest {
         entes = mock(EntePublicoRepository.class);
         usuarios = mock(CatUsuarioEntePublicoRepository.class);
         unidades = mock(UnidadAdministrativaRepository.class);
-        service = new DirectorioUsuariosExcelService(entes, usuarios, unidades);
+        service = new DirectorioUsuariosExcelServiceImp(entes, usuarios, unidades);
         EntePublico ente = new EntePublico();
         ente.setIdEntePublico(21L);
+        ente.setCveEstatus("VIG");
         ente.setNombreEntePublico("Ente de prueba");
         ente.setRfcTitular("RFC_PRIVADO_NO_EXPORTAR");
         when(entes.findById(21L)).thenReturn(Optional.of(ente));
         UnidadAdministrativa unidad = new UnidadAdministrativa();
         unidad.setIdUnidadAdministrativa(11L);
+        unidad.setEstatus("VIG");
         unidad.setIdEntePublico(21L);
         unidad.setNombreUnidadAdministrativa("Unidad de prueba");
         when(unidades.findById(11L)).thenReturn(Optional.of(unidad));
@@ -119,6 +121,7 @@ class DirectorioUsuariosExcelServiceTest {
         try (Workbook workbook = descargar()) {
             assertEquals(3, workbook.getSheetAt(0).getLastRowNum());
             assertTrue(workbook.getSheetAt(0).getRow(2).getCell(0).getStringCellValue().contains("Total de registros: 0"));
+            assertTrue(workbook.getSheetAt(0).getRow(2).getCell(0).getStringCellValue().contains("Solo registros vigentes"));
         }
     }
 
@@ -192,6 +195,28 @@ class DirectorioUsuariosExcelServiceTest {
         when(unidades.findById(22L)).thenReturn(Optional.of(otraUnidad));
         assertEquals(HttpStatus.BAD_REQUEST,
                 assertThrows(ResponseStatusException.class, () -> service.exportarUnidad(21L, 22L)).getStatus());
+        verifyNoInteractions(usuarios);
+    }
+
+    @Test
+    void rejectsHistoricalEnteAndUnitBeforeReadingUsers() {
+        for (String status : Arrays.asList("HIS", "NOV", null)) {
+            EntePublico ente = new EntePublico();
+            ente.setIdEntePublico(99L);
+            ente.setCveEstatus(status);
+            when(entes.findById(99L)).thenReturn(Optional.of(ente));
+            assertEquals(HttpStatus.NOT_FOUND,
+                    assertThrows(ResponseStatusException.class, () -> service.exportar(99L)).getStatus());
+            assertEquals(HttpStatus.NOT_FOUND,
+                    assertThrows(ResponseStatusException.class, () -> service.exportarUnidad(99L, 11L)).getStatus());
+            UnidadAdministrativa unidad = new UnidadAdministrativa();
+            unidad.setIdUnidadAdministrativa(99L);
+            unidad.setIdEntePublico(21L);
+            unidad.setEstatus(status);
+            when(unidades.findById(99L)).thenReturn(Optional.of(unidad));
+            assertEquals(HttpStatus.NOT_FOUND,
+                    assertThrows(ResponseStatusException.class, () -> service.exportarUnidad(21L, 99L)).getStatus());
+        }
         verifyNoInteractions(usuarios);
     }
 }

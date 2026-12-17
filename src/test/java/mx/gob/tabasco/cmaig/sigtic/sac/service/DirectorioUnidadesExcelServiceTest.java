@@ -29,9 +29,10 @@ class DirectorioUnidadesExcelServiceTest {
         unidades = mock(SacCatUnidadAdministrativaViewRepository.class);
         ubicaciones = mock(UbicacionUnidadAdminRepository.class);
         usuarios = mock(CatUsuarioEntePublicoRepository.class);
-        service = new DirectorioUnidadesExcelService(entes, unidades, ubicaciones, usuarios);
+        service = new DirectorioUnidadesExcelServiceImp(entes, unidades, ubicaciones, usuarios);
         EntePublico ente = new EntePublico();
         ente.setIdEntePublico(21L);
+        ente.setCveEstatus("VIG");
         ente.setCveEntePublico("0021");
         ente.setNombreEntePublico("Ente de prueba");
         ente.setRfcTitular("DATO_PRIVADO_NO_EXPORTAR");
