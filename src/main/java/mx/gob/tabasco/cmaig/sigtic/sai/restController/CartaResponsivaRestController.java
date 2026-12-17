@@ -67,7 +67,7 @@ public class CartaResponsivaRestController {
                 JSONArray json = new JSONArray();
 
                 texto="";
-                if (cartaResponsiva.getFirmada().equals("S"))
+                if ("S".equals(cartaResponsiva.getFirmada()))
                     texto="Requiere Firma Autografa";
 
                 if (cartaResponsiva.getAcepto().equals("SI") && !texto.isEmpty() && cartaResponsiva.getEstatusCartaResponsiva().getIdEstatusCartaResponsiva()==9)
@@ -94,6 +94,7 @@ public class CartaResponsivaRestController {
                         "<a href=#' class='btn btn-outline-primary btn-sm' role='button' data-bs-toggle='tooltip' data-bs-placement='top' data-bs-title='Detalles' onclick='obtieneCartasResponsivaDetalle("+cartaResponsiva.getIdCartaResponsiva() +",\""+cartaResponsiva.getFolioCr()+"\","+cartaResponsiva.getEstatusCartaResponsiva().getIdEstatusCartaResponsiva()+")'><i class='bi bi-building-add h5'></i></a>";
 
                 accion+="<a href=#' class='btn btn-outline-dark btn-sm' role='button' data-bs-toggle='tooltip' data-bs-placement='top' data-bs-title='Seguimiento' onclick='modalSeguimientoCr("+cartaResponsiva.getIdCartaResponsiva() +",\""+cartaResponsiva.getFolioCr()+"\")'><i class='bi bi-list-ol h5'></i></a>";
+                accion += "<a href='#' class='btn btn-outline-secondary btn-sm' role='button' data-bs-toggle='tooltip' data-bs-placement='top' data-bs-title='Ver carta (e.firma / autógrafa)' onclick='verCartaVista(" + cartaResponsiva.getIdCartaResponsiva() + ",\"" + cartaResponsiva.getFolioCr() + "\"," + cartaResponsiva.getEstatusCartaResponsiva().getIdEstatusCartaResponsiva() + ")'><i class='bi bi-eye h5'></i></a>";
 
 
                 if (cartaResponsiva.getEstatusCartaResponsiva().getIdEstatusCartaResponsiva().intValue()==9 || cartaResponsiva.getEstatusCartaResponsiva().getIdEstatusCartaResponsiva().intValue()==11){
@@ -157,7 +158,7 @@ public class CartaResponsivaRestController {
             JSONArray json = new JSONArray();
 
             texto="";
-            if (cartaResponsiva.getFirmada().equals("S"))
+            if ("S".equals(cartaResponsiva.getFirmada()))
                 texto="Requiere Firma Autografa";
 
             if (cartaResponsiva.getAcepto().equals("SI") && !texto.isEmpty() && cartaResponsiva.getEstatusCartaResponsiva().getIdEstatusCartaResponsiva()==9)
@@ -183,6 +184,9 @@ public class CartaResponsivaRestController {
             String accion="<div class='btn-group'>" +
                     "<a href=#' class='btn btn-outline-primary btn-sm' role='button' data-bs-toggle='tooltip' data-bs-placement='top' data-bs-title='Detalles' onclick='obtieneCartasResponsivaDetalle("+cartaResponsiva.getIdCartaResponsiva() +",\""+cartaResponsiva.getFolioCr()+"\","+cartaResponsiva.getEstatusCartaResponsiva().getIdEstatusCartaResponsiva()+")'><i class='bi bi-building-add h5'></i></a>";
 
+            accion += "<a href='#' class='btn btn-outline-secondary btn-sm' role='button' data-bs-toggle='tooltip' data-bs-placement='top' data-bs-title='Ver carta (e.firma / autógrafa)' onclick='verCartaVista(" + cartaResponsiva.getIdCartaResponsiva() + ",\"" + cartaResponsiva.getFolioCr() + "\"," + cartaResponsiva.getEstatusCartaResponsiva().getIdEstatusCartaResponsiva() + ")'><i class='bi bi-eye h5'></i></a>";
+
+
             if (registros > 0) {
                 if (cartaResponsiva.getEstatusCartaResponsiva().getIdEstatusCartaResponsiva().intValue()==8)
                     accion += "<a class='btn btn-success btn-sm' href='#' role='button' data-bs-toggle='tooltip' data-bs-placement='top' data-bs-title='Aceptar Carta Responsiva' onclick='aceptarCartaResponsiva(" + cartaResponsiva.getIdCartaResponsiva() + ")'><i class=\"fa-solid fa-square-envelope\"></i></a>";
@@ -197,7 +201,7 @@ public class CartaResponsivaRestController {
                 accion +="<a class='btn btn-outline-success btn-sm' role='button' data-bs-toggle='tooltip' data-bs-placement='top' data-bs-title='Carta responsiva Con firma' href='"+servletContext.getContextPath()+"/api/cartaResponsiva/exportCartaResponsiva/"+cartaResponsiva.getIdCartaResponsiva()+"' target='_blank' ><i class='bi bi-file-earmark-pdf-fill h5'></i></a>";
             }
 
-            if (cartaResponsiva.getFirmada().equals("S") && cartaResponsiva.getEstatusCartaResponsiva().getIdEstatusCartaResponsiva().intValue()==9){
+            if ("S".equals(cartaResponsiva.getFirmada()) && cartaResponsiva.getEstatusCartaResponsiva().getIdEstatusCartaResponsiva().intValue()==9){
                     accion +=" <a class='btn btn-outline-primary btn-sm' role='button' data-bs-toggle='tooltip' data-bs-placement='top' data-bs-title='Subir Carta Firmada' href='#' onclick='openModalUploadCartaResponsiva("+ cartaResponsiva.getIdCartaResponsiva() +")'><i class='bi bi-paperclip h5'></i></a>";
             }
 
@@ -365,6 +369,17 @@ public class CartaResponsivaRestController {
         return  cartaResponsivaService.getReporteCrAceptada(id);
     }
 
+    @GetMapping("/cartaResponsivaVista/{id}/{tipo}")
+    public ResponseEntity<byte[]> getVista(@PathVariable("id") Long id, @PathVariable("tipo") String tipo,
+                                           @org.springframework.web.bind.annotation.RequestParam(value = "plantilla", required = false) Long plantilla) throws JRException, IOException {
+        return cartaResponsivaService.getReporteCrVista(id, tipo, plantilla);
+    }
+
+    @GetMapping("/cartaResponsivaVistaOpciones/{id}")
+    public java.util.List<java.util.Map<String, Object>> getVistaOpciones(@PathVariable("id") Long id) {
+        return cartaResponsivaService.getOpcionesVista(id);
+    }
+
     @PutMapping("/aceptarCartaResponsiva")
     public CartaResponsiva aceptarCartaResponsiva(@RequestBody CartaResponsiva cartaResponsiva){
         return cartaResponsivaService.aceptarCartaResponsiva(cartaResponsiva);
@@ -375,6 +390,11 @@ public class CartaResponsivaRestController {
     public CartaResponsiva aceptarCartaResponsivaUser(@RequestBody CartaResponsiva cartaResponsiva){
         return cartaResponsivaService.aceptarCartaResponsivaUser(cartaResponsiva);
 
+    }
+
+    @PutMapping("/elegirTipoFirma/{id}/{tipo}")
+    public net.minidev.json.JSONObject elegirTipoFirma(@PathVariable("id") Long idCartaResponsiva, @PathVariable("tipo") String tipo){
+        return cartaResponsivaService.elegirTipoFirma(idCartaResponsiva, tipo);
     }
 
     @PutMapping("/actualizarCartaResponsiva")
