@@ -17,8 +17,6 @@
 </head>
 <body th:class="${directorioAuthenticated} ? 'directory-authenticated' : null">
 <input type="hidden" id="contextSigtic" th:value="${contextSigtic}">
-<input type="hidden" id="directoryCurrentUserId" th:value="${directorioCurrentUserId}">
-<input type="hidden" id="directoryPhotoAdmin" th:value="${directorioPhotoAdmin}">
 <input type="hidden" th:if="${directorioAuthenticated and _csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
 <header class="directory-header">
     <div class="container-fluid directory-width directory-header-content">
@@ -49,103 +47,103 @@
     <button id="directorySidebarBackdrop" type="button" class="directory-sidebar-backdrop" aria-label="Cerrar menú principal" hidden></button>
 </th:block>
 <div class="directory-content">
-<main class="container-fluid directory-width py-4">
-    <section class="directory-card" aria-labelledby="directoryTitle">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-            <h1 id="directoryTitle">Directorio Institucional</h1>
-            <span class="directory-order"><i class="fa-solid fa-arrow-down-a-z" aria-hidden="true"></i> Usuarios de A a Z</span>
-        </div>
-        <form id="directoryFilters" class="directory-filters mb-4">
-            <div class="row g-3">
-                <div class="col-12 col-lg-4">
-                    <label for="nombre" class="form-label">Buscar por nombre y apellidos</label>
-                    <input id="nombre" name="nombre" class="form-control" maxlength="150" placeholder="Nombre o apellidos…">
-                </div>
-                <div class="col-12 col-md-6 col-lg-3">
-                    <div id="directoryEnteField" class="directory-ente-field">
-                        <label id="directoryEnteLabel" for="idEntePublico" class="form-label directory-ente-label">Ente público</label>
-                        <select id="idEntePublico" name="idEntePublico" class="form-select">
-                            <option value="">Seleccione</option>
-                        </select>
+    <main class="container-fluid directory-width py-4">
+        <section class="directory-card" aria-labelledby="directoryTitle">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h1 id="directoryTitle">Directorio Institucional</h1>
+                <span class="directory-order"><i class="fa-solid fa-arrow-down-a-z" aria-hidden="true"></i> Usuarios de A a Z</span>
+            </div>
+            <form id="directoryFilters" class="directory-filters mb-4">
+                <div class="row g-3">
+                    <div class="col-12 col-lg-4">
+                        <label for="nombre" class="form-label">Buscar por nombre y apellidos</label>
+                        <input id="nombre" name="nombre" class="form-control" maxlength="150" placeholder="Nombre o apellidos…">
                     </div>
-                </div>
-                <div class="col-12 col-md-6 col-lg-3">
-                    <div id="directoryUnitField" class="directory-unit-field">
-                        <label id="directoryUnitLabel" for="directoryUnitName" class="visually-hidden">Unidad administrativa</label>
-                        <input id="directoryUnitName" class="form-control directory-unit-name" placeholder="Unidad administrativa" aria-describedby="directoryUnitHint" readonly disabled>
-                        <select id="idUnidadAdministrativa" name="idUnidadAdministrativa" class="visually-hidden" tabindex="-1" aria-hidden="true" disabled>
-                            <option value="">Unidad administrativa</option>
-                        </select>
-                        <button id="directoryUnitOpen" class="btn directory-unit-open" type="button" aria-label="Seleccionar unidad administrativa" title="Selecciona primero un ente público." disabled>
-                            <i class="fa-solid fa-sitemap" aria-hidden="true"></i>
+                    <div class="col-12 col-md-6 col-lg-3">
+                        <div id="directoryEnteField" class="directory-ente-field">
+                            <label id="directoryEnteLabel" for="idEntePublico" class="form-label directory-ente-label">Ente público</label>
+                            <select id="idEntePublico" name="idEntePublico" class="form-select">
+                                <option value="">Seleccione</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6 col-lg-3">
+                        <div id="directoryUnitField" class="directory-unit-field">
+                            <label id="directoryUnitLabel" for="directoryUnitName" class="visually-hidden">Unidad administrativa</label>
+                            <input id="directoryUnitName" class="form-control directory-unit-name" placeholder="Unidad administrativa" aria-describedby="directoryUnitHint" readonly disabled>
+                            <select id="idUnidadAdministrativa" name="idUnidadAdministrativa" class="visually-hidden" tabindex="-1" aria-hidden="true" disabled>
+                                <option value="">Unidad administrativa</option>
+                            </select>
+                            <button id="directoryUnitOpen" class="btn directory-unit-open" type="button" aria-label="Seleccionar unidad administrativa" title="Selecciona primero un ente público." disabled>
+                                <i class="fa-solid fa-sitemap" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <span id="directoryUnitHint" class="visually-hidden" role="status">Selecciona primero un ente público.</span>
+                    </div>
+                    <div class="col-12 col-md-6 col-lg-2">
+                        <label for="telefonoExtension" class="form-label">Teléfono/Extensión</label>
+                        <input id="telefonoExtension" name="telefonoExtension" type="tel" class="form-control" maxlength="40" placeholder="Teléfono o extensión…">
+                    </div>
+                    <div class="col-12 d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn directory-search">Buscar</button>
+                        <button type="button" id="directoryClear" class="btn btn-secondary">Limpiar</button>
+                        <button type="button" id="directoryExportUnits" class="btn btn-success"
+                                title="Selecciona un ente público para descargar su catálogo de unidades vigentes." disabled>
+                            <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Exportar unidades
+                        </button>
+                        <button type="button" id="directoryExportUsers" class="btn btn-outline-success"
+                                title="Selecciona un ente público para descargar todos sus usuarios." disabled>
+                            <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Exportar usuarios
+                        </button>
+                        <button type="button" id="directoryExportUnitUsers" class="btn btn-outline-success"
+                                title="Selecciona un ente público y una unidad administrativa para descargar sus usuarios." disabled>
+                            <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Exportar usuarios de unidad
                         </button>
                     </div>
-                    <span id="directoryUnitHint" class="visually-hidden" role="status">Selecciona primero un ente público.</span>
                 </div>
-                <div class="col-12 col-md-6 col-lg-2">
-                    <label for="telefonoExtension" class="form-label">Teléfono/Extensión</label>
-                    <input id="telefonoExtension" name="telefonoExtension" type="tel" class="form-control" maxlength="40" placeholder="Teléfono o extensión…">
+            </form>
+            <div id="directoryError" class="alert alert-danger" role="alert" hidden></div>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <div class="directory-page-size">
+                    <label for="directoryPageSize">Mostrar</label>
+                    <select id="directoryPageSize" class="form-select form-select-sm" aria-label="Registros por página" disabled>
+                        <option value="10">10</option>
+                        <option value="20" selected>20</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                    </select>
+                    <span>registros</span>
                 </div>
-                <div class="col-12 d-flex flex-wrap gap-2">
-                    <button type="submit" class="btn directory-search">Buscar</button>
-                    <button type="button" id="directoryClear" class="btn btn-secondary">Limpiar</button>
-                    <button type="button" id="directoryExportUnits" class="btn btn-success"
-                            title="Selecciona un ente público para descargar su catálogo de unidades vigentes." disabled>
-                        <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Exportar unidades
-                    </button>
-                    <button type="button" id="directoryExportUsers" class="btn btn-outline-success"
-                            title="Selecciona un ente público para descargar todos sus usuarios." disabled>
-                        <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Exportar usuarios
-                    </button>
-                    <button type="button" id="directoryExportUnitUsers" class="btn btn-outline-success"
-                            title="Selecciona un ente público y una unidad administrativa para descargar sus usuarios." disabled>
-                        <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Exportar usuarios de unidad
-                    </button>
-                </div>
+                <span id="directoryLoading" class="spinner-border spinner-border-sm" aria-hidden="true"></span>
             </div>
-        </form>
-        <div id="directoryError" class="alert alert-danger" role="alert" hidden></div>
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-            <div class="directory-page-size">
-                <label for="directoryPageSize">Mostrar</label>
-                <select id="directoryPageSize" class="form-select form-select-sm" aria-label="Registros por página" disabled>
-                    <option value="10">10</option>
-                    <option value="20" selected>20</option>
-                    <option value="25">25</option>
-                    <option value="50">50</option>
-                    <option value="100">100</option>
-                </select>
-                <span>registros</span>
+            <div class="table-responsive" id="directoryResults" aria-busy="true">
+                <table class="table directory-table align-middle">
+                    <caption class="visually-hidden">Contactos institucionales ordenados por nombre de A a Z</caption>
+                    <thead>
+                    <tr>
+                        <th scope="col">#</th>
+                        <th scope="col">Nombre completo</th>
+                        <th scope="col">Puesto</th>
+                        <th scope="col">Ente público</th>
+                        <th scope="col">Unidad administrativa</th>
+                        <th scope="col">Teléfono/Extensión</th>
+                        <th scope="col">Correo electrónico</th>
+                        <th scope="col"><span class="visually-hidden">Detalle</span></th>
+                    </tr>
+                    </thead>
+                    <tbody id="directoryRows"></tbody>
+                </table>
             </div>
-            <span id="directoryLoading" class="spinner-border spinner-border-sm" aria-hidden="true"></span>
-        </div>
-        <div class="table-responsive" id="directoryResults" aria-busy="true">
-            <table class="table directory-table align-middle">
-                <caption class="visually-hidden">Contactos institucionales ordenados por nombre de A a Z</caption>
-                <thead>
-                <tr>
-                    <th scope="col">#</th>
-                    <th scope="col">Nombre completo</th>
-                    <th scope="col">Puesto</th>
-                    <th scope="col">Ente público</th>
-                    <th scope="col">Unidad administrativa</th>
-                    <th scope="col">Teléfono/Extensión</th>
-                    <th scope="col">Correo electrónico</th>
-                    <th scope="col"><span class="visually-hidden">Detalle</span></th>
-                </tr>
-                </thead>
-                <tbody id="directoryRows"></tbody>
-            </table>
-        </div>
-        <div class="directory-table-footer mt-3">
-            <p id="directorySummary" class="mb-0" role="status" aria-live="polite">Cargando contactos…</p>
-            <nav aria-label="Páginas del directorio">
-                <span id="directoryPage" class="visually-hidden">Página 1 de 1</span>
-                <ul id="directoryPagination" class="pagination pagination-sm mb-0"></ul>
-            </nav>
-        </div>
-    </section>
-</main>
+            <div class="directory-table-footer mt-3">
+                <p id="directorySummary" class="mb-0" role="status" aria-live="polite">Cargando contactos…</p>
+                <nav aria-label="Páginas del directorio">
+                    <span id="directoryPage" class="visually-hidden">Página 1 de 1</span>
+                    <ul id="directoryPagination" class="pagination pagination-sm mb-0"></ul>
+                </nav>
+            </div>
+        </section>
+    </main>
 </div>
 <th:block th:if="${directorioAuthenticated}">
     <th:block th:replace="~{layout/mainLayout :: userLoadingModal}"></th:block>

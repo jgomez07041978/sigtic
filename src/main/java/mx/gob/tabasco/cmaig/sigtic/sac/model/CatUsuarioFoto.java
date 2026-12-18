@@ -12,6 +12,7 @@ import java.sql.Timestamp;
 @Entity
 @Table(name = "CAT_USUARIO_FOTO")
 public class CatUsuarioFoto implements Serializable {
+
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "SEQ_USUARIO_FOTO_APP")
     @SequenceGenerator(sequenceName = "SEQ_CAT_USUARIO_FOTO", allocationSize = 1, name = "SEQ_USUARIO_FOTO_APP")

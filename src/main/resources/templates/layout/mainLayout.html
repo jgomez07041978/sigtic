@@ -9,275 +9,336 @@
     </th:block>
 
     <th:block th:fragment="link">
-        <!-- Google Fonts -->
         <link href="https://fonts.gstatic.com" rel="preconnect">
         <link href="https://fonts.googleapis.com/css?family=Open+Sans:300,300i,400,400i,600,600i,700,700i|Nunito:300,300i,400,400i,600,600i,700,700i|Poppins:300,300i,400,400i,500,500i,600,600i,700,700i" rel="stylesheet">
 
         <link th:href="@{/include/bootstrap-5.3.1-dist/css/bootstrap.min.css}" rel="stylesheet" />
-        <!-- Vendor CSS Files -->
-<!--        <link th:href="@{/assets/vendor/bootstrap/css/bootstrap.min.css}" rel="stylesheet">-->
         <link th:href="@{/assets/vendor/bootstrap-icons/bootstrap-icons.css}" rel="stylesheet">
         <link th:href="@{/include/select2-bootstrap-5-theme-1.3.0/dist/select2.min.css}" rel="stylesheet">
         <link th:href="@{/include/select2-bootstrap-5-theme-1.3.0/dist/select2-bootstrap-5-theme.css}" rel="stylesheet">
         <link th:href="@{/include/fontawesome-free/css/all.min.css}" rel="stylesheet" />
-<!--        <link th:href="@{/assets/vendor/boxicons/css/boxicons.min.css}" rel="stylesheet">-->
-<!--        <link th:href="@{/assets/vendor/quill/quill.snow.css}" rel="stylesheet">
-        <link th:href="@{/assets/vendor/quill/quill.bubble.css}" rel="stylesheet">-->
-<!--        <link th:href="@{/assets/vendor/remixicon/remixicon.css}" rel="stylesheet">-->
-<!--        <link th:href="@{/assets/vendor/simple-datatables/style.css}" rel="stylesheet">-->
         <link th:href="@{/include/datatables/datatables.css}" rel="stylesheet">
-<!--        <link th:href="@{/include/datatables/DataTables-1.13.6/css/dataTables.bootstrap5.css}" rel="stylesheet">-->
-       <link th:href="@{/include/datatables/Responsive-2.5.0/css/responsive.bootstrap5.min.css}" rel="stylesheet">
+        <link th:href="@{/include/datatables/Responsive-2.5.0/css/responsive.bootstrap5.min.css}" rel="stylesheet">
         <link th:href="@{/include/sweetalert2/sweetalert2.min.css}" rel="stylesheet">
         <link th:href="@{/assets/css/style.css}" rel="stylesheet">
 
-    </th:block>
+        <style>
+            #nav-mis-fotos .table-responsive,
+            #tablaMisFotos_wrapper {
+                width: 100%;
+                max-width: 100%;
+                overflow-x: hidden !important;
+                border-radius: 10px;
+                box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+                background: #fff;
+            }
 
+            #tablaMisFotos {
+                table-layout: fixed !important;
+                width: 100% !important;
+                min-width: 0 !important;
+                margin-bottom: 0 !important;
+                border-collapse: collapse;
+                font-size: 0.875rem;
+            }
+
+            #tablaMisFotos thead th {
+                background-color: #1f2428;
+                color: #fff;
+                font-weight: 600;
+                border: none;
+                padding: 12px 10px;
+                vertical-align: middle;
+            }
+
+            .table-group-banner td {
+                background-color: #00b8e6;
+                color: #111;
+                font-weight: 700;
+                padding: 6px 12px;
+            }
+
+            #tablaMisFotos tbody td {
+                padding: 12px 10px;
+                vertical-align: middle !important;
+                border-color: #eceff1;
+            }
+
+            #tablaMisFotos th:nth-child(1),
+            #tablaMisFotos td:nth-child(1) {
+                width: 104px;
+                text-align: center;
+            }
+
+            #tablaMisFotos th:nth-child(2),
+            #tablaMisFotos td:nth-child(2) {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            #tablaMisFotos th:nth-child(3),
+            #tablaMisFotos td:nth-child(3) {
+                width: 112px;
+                text-align: center;
+                color: #6c757d;
+                white-space: nowrap;
+            }
+
+            #tablaMisFotos th:nth-child(4),
+            #tablaMisFotos td:nth-child(4) {
+                width: 108px;
+                text-align: center;
+                white-space: nowrap;
+            }
+
+            #tablaMisFotos img,
+            #tablaMisFotos .foto-thumb {
+                display: inline-block !important;
+                width: 76px !important;
+                height: 50px !important;
+                max-width: 76px !important;
+                max-height: 50px !important;
+                min-width: 0 !important;
+                object-fit: cover !important;
+                border-radius: 6px;
+                border: 1px solid #dee2e6;
+            }
+
+            .foto-subnombre {
+                display: block;
+                font-family: monospace;
+                font-size: 0.75rem;
+                color: #6c757d;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .btn-accion-group {
+                display: inline-flex;
+                gap: 4px;
+                align-items: center;
+                justify-content: center;
+            }
+
+            .btn-accion-group .btn {
+                padding: 5px 9px;
+                border-radius: 6px;
+                line-height: 1;
+            }
+        </style>
+    </th:block>
 </head>
 <body>
 <th:block th:fragment="header">
     <input type="hidden" id="contextSigtic" name="contextSigtic" th:value="${contextSigtic}">
-    <input type="hidden" th:if="${_csrf != null}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
+    <input type="hidden" th:if="${_csrf != null}" id="csrfTokenInput" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
     <header id="header" class="header fixed-top d-flex align-items-center">
 
         <div class="d-flex align-items-center justify-content-between">
             <a href="#" class="logo d-flex align-items-center">
-                <img th:src="@{/include/imagen/Escudo_Header.png}" class="image img-fluid">
-                <!--<img src="assets/img/infra.png" alt="">-->
-               <!-- <span class="">SIGTIC</span>-->
+                <img th:src="@{/include/imagen/Escudo_Header.png}" class="image img-fluid" alt="Escudo">
             </a>
             <i class="bi bi-list toggle-sidebar-btn"></i>
-        </div><!-- End Logo -->
+        </div>
 
         <div class="fw-bold">
-            <img th:src="@{/include/imagen/Header_SIGTIC.png}" class="mi-header">
-            <img th:src="@{/include/imagen/SIGTIC.png}" class="mi-header_ico">
-            <!-- <span class="badge text-bg-danger">SIGTIC</span>-->
-           <!-- Sistema Integral de Gestión de Tecnología de la Información y Comunicación-->
+            <img th:src="@{/include/imagen/Header_SIGTIC.png}" class="mi-header" alt="SIGTIC">
+            <img th:src="@{/include/imagen/SIGTIC.png}" class="mi-header_ico" alt="SIGTIC">
         </div>
-        <!-- End Search Bar -->
 
         <nav class="header-nav ms-auto">
             <ul class="d-flex align-items-center">
-
-                <!--<li class="nav-item d-block d-lg-none">
-                    <a class="nav-link nav-icon search-bar-toggle " href="#">
-                        <i class="bi bi-search"></i>
-                    </a>-->
-                </li>
-                <!-- End Search Icon-->
-
                 <li th:fragment="userMenu" class="nav-item dropdown pe-3">
 
                     <a class="nav-link nav-profile d-flex align-items-center pe-0" href="#" data-bs-toggle="dropdown">
-                        <img  th:src="@{/include/imagen/Icono_Usuario.png}" alt="Profile" class="rounded-circle">
-                        <!--<img src="assets/img/profile-img.jpg" alt="Profile" class="rounded-circle">-->
+                        <img th:src="@{/include/imagen/Icono_Usuario.png}" alt="Profile" class="rounded-circle">
                         <span class="d-none d-md-block dropdown-toggle ps-2" th:text="${perfil?.userNameShort}"></span>
-                    </a><!-- End Profile Iamge Icon -->
+                    </a>
 
                     <ul class="dropdown-menu dropdown-menu-end dropdown-menu-arrow profile">
                         <li class="dropdown-header">
                             <h6 th:text="${perfil?.userNameFull}"></h6>
-                            <!-- <span>Web Designer</span>-->
                         </li>
-                        <li>
-                            <hr class="dropdown-divider">
-                        </li>
-
+                        <li><hr class="dropdown-divider"></li>
                         <li>
                             <a class="dropdown-item d-flex align-items-center" href="#" onclick="modalPerfil()">
                                 <i class="bi bi-person"></i>
                                 <span>Mi Perfil</span>
                             </a>
                         </li>
-                        <li>
-                            <hr class="dropdown-divider">
-                        </li>
+                        <li><hr class="dropdown-divider"></li>
                         <li>
                             <a class="dropdown-item d-flex align-items-center" href="#" onclick="modalPassword()">
                                 <i class="bi bi-key"></i>
                                 <span>Cambiar Contraseña</span>
                             </a>
                         </li>
-                        <li>
-                            <hr class="dropdown-divider">
-                        </li>
-
+                        <li><hr class="dropdown-divider"></li>
                         <li>
                             <a class="dropdown-item d-flex align-items-center" th:href="@{/logout}">
                                 <i class="bi bi-box-arrow-right"></i>
                                 <span>Cerrar Sesión</span>
                             </a>
                         </li>
-
-                    </ul><!-- End Profile Dropdown Items -->
-                </li><!-- End Profile Nav -->
-
+                    </ul>
+                </li>
             </ul>
-        </nav><!-- End Icons Navigation -->
+        </nav>
     </header>
 </th:block>
 
-
-    <th:block th:fragment="sidebar">
-
-        <aside id="sidebar" class="sidebar">
-
-            <ul class="sidebar-nav" id="sidebar-nav">
-
-                <div th:each="menu : ${listaMenu}">
-
-
-                   <!-- <li class="nav-item" th:if="${menu.menuPadre.idMenu == 1}">
-                        <a th:class="@{${menu.menuPadre.codigo==activarMenu}?'nav-link':'nav-link collapsed'}" th:href="@{${menu.menuPadre.urlMenu}}" >
-                            <i class="bi bi-house"></i>
-                            <span>Inicio</span>
-                        </a>
-                    </li>-->
-                    <li class="nav-item"  th:if="${ menu.menuPadre.codigo == 'MI_CARTA_RESPONSIVA' || menu.menuPadre.codigo == 'MIS_SERVICIOS' || menu.menuPadre.codigo == 'MIS_DATOS' || menu.menuPadre.codigo == 'INICIO'}">
-                        <a th:href="@{${menu.menuPadre.urlMenu}}"  th:class="@{${menu.menuPadre.codigo==activarMenu}?'nav-link':'nav-link collapsed'}">
-                            <i th:class="${menu.menuPadre.iconoMenu}"></i><span th:text="${menu.menuPadre.nombreMenu}"></span>
-                        </a>
-                    </li>
-                </div>
-                <li class="nav-item" th:each="menu : ${listaMenu}" th:if="${menu.menuPadre.codigo == 'MANUALES_TECNICO'}">
+<th:block th:fragment="sidebar">
+    <aside id="sidebar" class="sidebar">
+        <ul class="sidebar-nav" id="sidebar-nav">
+            <div th:each="menu : ${listaMenu}">
+                <li class="nav-item" th:if="${ menu.menuPadre.codigo == 'MI_CARTA_RESPONSIVA' || menu.menuPadre.codigo == 'MIS_SERVICIOS' || menu.menuPadre.codigo == 'MIS_DATOS' || menu.menuPadre.codigo == 'INICIO'}">
                     <a th:href="@{${menu.menuPadre.urlMenu}}" th:class="@{${menu.menuPadre.codigo==activarMenu}?'nav-link':'nav-link collapsed'}">
-                        <i th:class="${menu.menuPadre.iconoMenu}"></i>
-                        <span>Manuales</span>
+                        <i th:class="${menu.menuPadre.iconoMenu}"></i><span th:text="${menu.menuPadre.nombreMenu}"></span>
                     </a>
                 </li>
+            </div>
+            <li class="nav-item" th:each="menu : ${listaMenu}" th:if="${menu.menuPadre.codigo == 'MANUALES_TECNICO'}">
+                <a th:href="@{${menu.menuPadre.urlMenu}}" th:class="@{${menu.menuPadre.codigo==activarMenu}?'nav-link':'nav-link collapsed'}">
+                    <i th:class="${menu.menuPadre.iconoMenu}"></i>
+                    <span>Manuales</span>
+                </a>
+            </li>
 
-                <li class="nav-item">
-                    <a id="sidebarDirectorio" class="nav-link collapsed" th:href="@{/directorio}">
-                        <i class="fa-solid fa-address-book" aria-hidden="true"></i>
-                        <span>Directorio</span>
-                    </a>
-                </li>
+            <li class="nav-item">
+                <a id="sidebarDirectorio" class="nav-link collapsed" th:href="@{/directorio}">
+                    <i class="fa-solid fa-address-book" aria-hidden="true"></i>
+                    <span>Directorio</span>
+                </a>
+            </li>
 
-                <div th:each="menu : ${listaMenu}">
-                    <li class="nav-item" th:if="${menu.menuPadre.idMenu > 1 && menu.menuPadre.codigo != 'MANUALES_TECNICO'}">
-                        <span  th:if="${ menu.menuPadre.codigo != 'MI_CARTA_RESPONSIVA' && menu.menuPadre.codigo != 'MIS_SERVICIOS' && menu.menuPadre.codigo != 'MIS_DATOS' && menu.menuPadre.codigo != 'INICIO'}">
+            <div th:each="menu : ${listaMenu}">
+                <li class="nav-item" th:if="${menu.menuPadre.idMenu > 1 && menu.menuPadre.codigo != 'MANUALES_TECNICO'}">
+                    <span th:if="${ menu.menuPadre.codigo != 'MI_CARTA_RESPONSIVA' && menu.menuPadre.codigo != 'MIS_SERVICIOS' && menu.menuPadre.codigo != 'MIS_DATOS' && menu.menuPadre.codigo != 'INICIO'}">
                         <a class="nav-link collapsed" th:attr="data-bs-target='#components-nav-'+${menu.menuPadre.idMenu}" data-bs-toggle="collapse" href="#">
-                        <i th:class="${menu.menuPadre.iconoMenu}"></i><span th:text="${menu.menuPadre.nombreMenu}"></span><i class="bi bi-chevron-down ms-auto"></i>
+                            <i th:class="${menu.menuPadre.iconoMenu}"></i><span th:text="${menu.menuPadre.nombreMenu}"></span><i class="bi bi-chevron-down ms-auto"></i>
                         </a>
-                        <ul th:id="'components-nav-'+${menu.menuPadre.idMenu}"  th:class="@{${menu.menuPadre.codigo==activarMenuPadre}?'nav-content collapse show':'nav-content collapse'}" data-bs-parent="#sidebar-nav">
+                        <ul th:id="'components-nav-'+${menu.menuPadre.idMenu}" th:class="@{${menu.menuPadre.codigo==activarMenuPadre}?'nav-content collapse show':'nav-content collapse'}" data-bs-parent="#sidebar-nav">
                             <li th:each="menuHijo : ${menu.menuHijo}" th:if="${menuHijo.urlMenu != '/directorio' and menuHijo.codigo != 'CAT_UBICACIONES'}">
-                                <a  th:href="@{${menuHijo.urlMenu}}"   th:class="@{${menuHijo.codigo==activarMenu}?'active':''}">
+                                <a th:href="@{${menuHijo.urlMenu}}" th:class="@{${menuHijo.codigo==activarMenu}?'active':''}">
                                     <i class="bi bi-circle"></i><span th:text="${menuHijo.nombreMenu}"></span>
                                 </a>
                             </li>
                         </ul>
-                        </span>
-                    </li>
+                    </span>
+                </li>
+            </div>
+        </ul>
+    </aside>
+</th:block>
+
+<main id="main" class="main">
+</main>
+
+<th:block th:fragment="footer">
+    <footer id="footer" class="footer">
+        <div class="copyright">
+            Secretaría de Administración y Finanzas
+        </div>
+        <div class="credits">
+            <strong><span>SIGTIC</span></strong>&copy; Derechos Reservados. 2023
+        </div>
+    </footer>
+
+    <div th:fragment="userLoadingModal" class="modal fade" id="idModalLoading" aria-labelledby="idModalLoadingLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bg-dark opacity-50 text-center">
+                <div class="modal-body">
+                    <div class="spinner-border text-primary fw-bold" style="width: 3rem; height: 3rem;" role="status">
+                        <span class="visually-hidden">Cargando...</span>
+                    </div>
                 </div>
-            </ul>
-
-        </aside>
-    </th:block>
-    <main id="main" class="main">
-
-
-    </main>
-
-    <th:block th:fragment="footer">
-        <footer id="footer" class="footer">
-            <div class="copyright">
-                Secretaría de Administración y Finanzas
-            </div>
-            <div class="credits">
-                <strong><span>SIGTIC</span></strong>&copy; Derechos Reservados. 2023
-            </div>
-        </footer><!-- End Footer -->
-
-        <div th:fragment="userLoadingModal" class="modal fade" id="idModalLoading" aria-labelledby="idModalLoadingLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1">
-            <div class="modal-dialog  modal-dialog-centered">
-                <div class="modal-content bg-dark opacity-50 text-center">
-                    <div class="modal-body">
-                        <div class="spinner-border text-primary fw-bold" style="width: 3rem; height: 3rem;" role="status">
-                            <span class="visually-hidden">Cargando...</span>
-                        </div>
-                    </div>
-                    <div class="textColorRedTab fw-bold text-center" role="status">
-                        <span id="idModalLoadingLabel">SIGTIC Procesando...</span>
-                    </div>
+                <div class="textColorRedTab fw-bold text-center" role="status">
+                    <span id="idModalLoadingLabel">SIGTIC Procesando...</span>
                 </div>
             </div>
         </div>
+    </div>
 
-        <div th:fragment="userProfileModal" class="modal fade" id="idModalPerfil" aria-labelledby="idModalPerfilLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1">
-            <div class="modal-dialog modal-xl modal-dialog-scrollable">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 id="idModalPerfilLabel" class="modal-title"><span class="fw-bold">Mi Perfil</span></h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
-                        </button>
-                    </div>
-                    <div class="modal-body">
-                        <section class="section profile">
-                            <div class="card">
-                                <div class="card-body profile-card pt-4 d-flex flex-column align-items-center">
+    <div th:fragment="userProfileModal" class="modal fade" id="idModalPerfil" aria-labelledby="idModalPerfilLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="idModalPerfilLabel" class="modal-title"><span class="fw-bold">Mi Perfil</span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <section class="section profile">
+                        <div class="card">
+                            <div class="card-body profile-card pt-4 d-flex flex-column align-items-center">
 
-                                    <img class="rounded-circle mb-3" width="120" height="120"
-                                         style="object-fit: cover;"
-                                         th:src="@{/api/directorio/fotos/{idUsuario}(idUsuario=${perfil?.idUsuario})}"
-                                         id="profilePhotoPreview"
-                                         th:attr="data-fallback=@{/include/imagen/Icono_Usuario.png}"
-                                         onerror="this.onerror=null;this.src=this.dataset.fallback;"
-                                         alt="Foto de perfil">
-                                    <form id="profilePhotoUpload" class="w-100" style="max-width: 420px;"
-                                          th:attr="data-user-id=${perfil?.idUsuario}">
-                                        <label for="profilePhotoFile" class="form-label small fw-semibold">Foto de perfil (JPG o PNG; se ajustará a 800 × 600 px)</label>
-                                        <input id="profilePhotoFile" class="form-control form-control-sm" type="file" accept="image/jpeg,image/png" required>
-                                        <button id="profilePhotoSubmit" type="submit" class="btn btn-primary btn-sm mt-2">
-                                            <i class="fa-solid fa-camera"></i> Actualizar foto
-                                        </button>
-                                        <p id="profilePhotoStatus" class="small mt-2 mb-0" role="status" aria-live="polite"></p>
-                                    </form>
-                                    <h2  id="idNombreTxt"><span id="idNombreCompletoPf"  th:text="${perfil?.userNameFull}"></span></h2>
-                                    <div  style="display: none" id="idNombreFrm">
-                                        <div class="d-grid gap-2">
-                                            <div class="row">
-                                                <div class="col-sm-12 col-md-3 col-xl-3 col-xxl-3">
-                                                    <div class="form-floating">
-                                                        <input type="text" class="form-control"  id="nombrePerfil" name="nombrePerfil"  placeholder="Nombre" th:value="${perfil?.nombre}">
-                                                        <label for="nombrePerfil"><span class="text-danger fw-bold">*</span> Nombre</label>
-                                                    </div>
+                                <img class="rounded-circle mb-3" width="120" height="120"
+                                     style="object-fit: cover;"
+                                     th:src="@{/api/directorio/fotos/{idUsuario}(idUsuario=${perfil?.idUsuario})}"
+                                     id="profilePhotoPreview"
+                                     th:attr="data-fallback=@{/include/imagen/Icono_Usuario.png}"
+                                     onerror="this.onerror=null;this.src=this.dataset.fallback;"
+                                     alt="Foto de perfil">
+
+                                <form id="profilePhotoUpload" class="w-100" style="max-width: 420px;"
+                                      th:attr="data-user-id=${perfil?.idUsuario}">
+                                    <label for="profilePhotoFile" class="form-label small fw-semibold">Foto de perfil (JPG o PNG; se ajustará a 800 × 600 px)</label>
+                                    <input id="profilePhotoFile" class="form-control form-control-sm" type="file" accept="image/jpeg,image/png" required>
+                                    <button id="profilePhotoSubmit" type="submit" class="btn btn-primary btn-sm mt-2">
+                                        <i class="fa-solid fa-camera"></i> Actualizar foto
+                                    </button>
+                                    <p id="profilePhotoStatus" class="small mt-2 mb-0" role="status" aria-live="polite"></p>
+                                </form>
+
+                                <h2 id="idNombreTxt"><span id="idNombreCompletoPf" th:text="${perfil?.userNameFull}"></span></h2>
+                                <div style="display: none" id="idNombreFrm">
+                                    <div class="d-grid gap-2">
+                                        <div class="row">
+                                            <div class="col-sm-12 col-md-3 col-xl-3 col-xxl-3">
+                                                <div class="form-floating">
+                                                    <input type="text" class="form-control" id="nombrePerfil" name="nombrePerfil" placeholder="Nombre" th:value="${perfil?.nombre}">
+                                                    <label for="nombrePerfil"><span class="text-danger fw-bold">*</span> Nombre</label>
                                                 </div>
-                                                <div class="col-sm-12 col-md-3 col-xl-3 col-xxl-3">
-                                                    <div class="form-floating">
-                                                        <input type="text" class="form-control"  id="segundoNombrePerfil" name="segundoNombrePerfil"  placeholder="Segundo Nombre" th:value="${perfil?.segundoNombre}">
-                                                        <label for="segundoNombrePerfil"><span class="text-danger fw-bold">*</span> Segundo Nombre</label>
-                                                    </div>
+                                            </div>
+                                            <div class="col-sm-12 col-md-3 col-xl-3 col-xxl-3">
+                                                <div class="form-floating">
+                                                    <input type="text" class="form-control" id="segundoNombrePerfil" name="segundoNombrePerfil" placeholder="Segundo Nombre" th:value="${perfil?.segundoNombre}">
+                                                    <label for="segundoNombrePerfil"><span class="text-danger fw-bold">*</span> Segundo Nombre</label>
                                                 </div>
-                                                <div class="col-sm-12 col-md-3 col-xl-3 col-xxl-3">
-                                                    <div class="form-floating">
-                                                        <input type="text" class="form-control"  id="apellidoPaternoPerfil" name="apellidoPaternoPerfil"  placeholder="Apellido Paterno" th:value="${perfil?.apellidoPaterno}">
-                                                        <label for="apellidoPaternoPerfil"><span class="text-danger fw-bold">*</span> Apellido Paterno</label>
-                                                    </div>
+                                            </div>
+                                            <div class="col-sm-12 col-md-3 col-xl-3 col-xxl-3">
+                                                <div class="form-floating">
+                                                    <input type="text" class="form-control" id="apellidoPaternoPerfil" name="apellidoPaternoPerfil" placeholder="Apellido Paterno" th:value="${perfil?.apellidoPaterno}">
+                                                    <label for="apellidoPaternoPerfil"><span class="text-danger fw-bold">*</span> Apellido Paterno</label>
                                                 </div>
-                                                <div class="col-sm-12 col-md-3 col-xl-3 col-xxl-3">
-                                                    <div class="form-floating">
-                                                        <input type="text" class="form-control"  id="apellidoMaternoPerfil" name="apellidoMaternoPerfil"  placeholder="Apellido Materno" th:value="${perfil?.apellidoMaterno}">
-                                                        <label for="apellidoMaternoPerfil"><span class="text-danger fw-bold">*</span> Apellido Materno</label>
-                                                    </div>
+                                            </div>
+                                            <div class="col-sm-12 col-md-3 col-xl-3 col-xxl-3">
+                                                <div class="form-floating">
+                                                    <input type="text" class="form-control" id="apellidoMaternoPerfil" name="apellidoMaternoPerfil" placeholder="Apellido Materno" th:value="${perfil?.apellidoMaterno}">
+                                                    <label for="apellidoMaternoPerfil"><span class="text-danger fw-bold">*</span> Apellido Materno</label>
                                                 </div>
                                             </div>
                                         </div>
                                     </div>
-
-                                    <h3 th:text="${perfil?.cargo}"></h3>
                                 </div>
+
+                                <h3 th:text="${perfil?.cargo}"></h3>
                             </div>
-                            <div class="card">
-                                <div class="card-body pt-3">
-                                    <div class="profile-overview" id="profile-overview">
-                                        <form id="idFormPerfil" method="post">
+                        </div>
+
+                        <div class="card">
+                            <div class="card-body pt-3">
+                                <div class="profile-overview" id="profile-overview">
+                                    <form id="idFormPerfil" method="post">
                                         <nav>
                                             <div class="nav nav-tabs" id="nav-tab" role="tablist">
                                                 <button class="nav-link active" id="nav-data-general-tab" data-bs-toggle="tab" data-bs-target="#nav-data-general" type="button" role="tab" aria-controls="nav-data-general" aria-selected="true">Datos Generales</button>
                                                 <button class="nav-link" id="nav-data-personal-tab" data-bs-toggle="tab" data-bs-target="#nav-data-personal" type="button" role="tab" aria-controls="nav-data-personal" aria-selected="false">Datos Personales</button>
+                                                <button class="nav-link" id="nav-mis-fotos-tab" data-bs-toggle="tab" data-bs-target="#nav-mis-fotos" type="button" role="tab" aria-controls="nav-mis-fotos" aria-selected="false">Mis Fotos</button>
                                             </div>
                                         </nav>
+
                                         <div class="tab-content py-3" id="nav-tabContent">
                                             <div class="tab-pane fade show active" id="nav-data-general" role="tabpanel" aria-labelledby="nav-data-general-tab" tabindex="0">
                                                 <div class="row">
@@ -289,60 +350,65 @@
                                                     <div class="col-lg-3 col-md-4 label">Unidad Administrativa :</div>
                                                     <div class="col-lg-9 col-md-8" th:text="${perfil?.nombreUnidadAdministrativa}"></div>
                                                 </div>
+
                                                 <div class="row">
                                                     <div class="col-lg-3 col-md-4 label">Curp :</div>
-                                                    <div class="col-lg-9 col-md-8"  id="idCurpTxt"><span id="curpPf"  th:text="${perfil?.curp}"></span></div>
+                                                    <div class="col-lg-9 col-md-8" id="idCurpTxt"><span id="curpPf" th:text="${perfil?.curp}"></span></div>
                                                     <div class="col-lg-9 col-md-8" style="display: none" id="idCurpFrm">
                                                         <div class="form-floating">
-                                                            <input type="text" class="form-control"  id="curpPerfil" name="curpPerfil"  placeholder="Curp" th:value="${perfil?.curp}">
+                                                            <input type="text" class="form-control" id="curpPerfil" name="curpPerfil" placeholder="Curp" th:value="${perfil?.curp}">
                                                             <label for="curpPerfil"><span class="text-danger fw-bold">*</span> Curp</label>
                                                         </div>
                                                     </div>
                                                 </div>
+
                                                 <div class="row">
                                                     <div class="col-lg-3 col-md-4 label">RFC :</div>
                                                     <div class="col-lg-9 col-md-8" id="idRfcTxt"><span id="rfcPf" th:text="${perfil?.rfc}"></span></div>
                                                     <div class="col-lg-9 col-md-8" style="display: none" id="idRfcFrm">
                                                         <div class="form-floating">
-                                                            <input type="text" class="form-control"  id="rfcPerfil" name="rfcPerfil"  placeholder="RFC" th:value="${perfil?.rfc}">
+                                                            <input type="text" class="form-control" id="rfcPerfil" name="rfcPerfil" placeholder="RFC" th:value="${perfil?.rfc}">
                                                             <label for="rfcPerfil"><span class="text-danger fw-bold">*</span> RFC</label>
                                                         </div>
                                                     </div>
                                                 </div>
+
                                                 <div class="row">
                                                     <div class="col-lg-3 col-md-4 label">Correo Institucional:</div>
-                                                    <div class="col-lg-9 col-md-8"  id="idCorreoTxt"><span id="correoPf"  th:text="${perfil?.correo}"></span></div>
+                                                    <div class="col-lg-9 col-md-8" id="idCorreoTxt"><span id="correoPf" th:text="${perfil?.correo}"></span></div>
                                                     <div class="col-lg-9 col-md-8" style="display: none" id="idCorreoFrm">
                                                         <div class="form-floating">
-                                                            <input type="text" class="form-control"  id="correoPerfil" name="correoPerfil"  placeholder="Correo" th:value="${perfil?.correo}">
+                                                            <input type="text" class="form-control" id="correoPerfil" name="correoPerfil" placeholder="Correo" th:value="${perfil?.correo}">
                                                             <label for="correoPerfil"><span class="text-danger fw-bold">*</span> Correo Institucional</label>
                                                         </div>
                                                     </div>
                                                 </div>
+
                                                 <div class="row">
                                                     <div class="col-lg-3 col-md-4 label">Teléfono Institucional :</div>
                                                     <div class="col-lg-9 col-md-8" id="idTelefonoTxt"><span id="numeroTelefonoPf" th:text="${perfil?.numeroTelefono}"></span> <span class="label">Extensión:</span> <span id="extensionPf" th:text="${perfil?.numeroExtension}"></span></div>
                                                     <div class="col-lg-6 col-md-5" style="display: none" id="idTelefonoFrm">
                                                         <div class="form-floating">
-                                                            <input type="number" class="form-control"  id="telefonoPerfil" name="telefonoPerfil"  placeholder="Teléfono" th:value="${perfil?.numeroTelefono}">
+                                                            <input type="number" class="form-control" id="telefonoPerfil" name="telefonoPerfil" placeholder="Teléfono" th:value="${perfil?.numeroTelefono}">
                                                             <label for="telefonoPerfil"><span class="text-danger fw-bold">*</span> Teléfono</label>
                                                         </div>
                                                     </div>
                                                     <div class="col-lg-3 col-md-3" style="display: none" id="idExtensionFrm">
                                                         <div class="form-floating">
-                                                            <input type="number" class="form-control"  id="extensionPerfil" name="extensionPerfil"  placeholder="Extensión" th:value="${perfil?.numeroExtension}">
+                                                            <input type="number" class="form-control" id="extensionPerfil" name="extensionPerfil" placeholder="Extensión" th:value="${perfil?.numeroExtension}">
                                                             <label for="extensionPerfil"> Extensión</label>
                                                         </div>
                                                     </div>
                                                 </div>
                                             </div>
+
                                             <div class="tab-pane fade" id="nav-data-personal" role="tabpanel" aria-labelledby="nav-data-personal-tab" tabindex="0">
                                                 <div class="row">
                                                     <div class="col-lg-3 col-md-4 label">Correo Personal :</div>
-                                                    <div class="col-lg-9 col-md-8"  id="idTelefonoAlternoTxt"><span id="correoAlternoPf" th:text="${perfil?.correoAlterno}"></span></div>
+                                                    <div class="col-lg-9 col-md-8" id="idTelefonoAlternoTxt"><span id="correoAlternoPf" th:text="${perfil?.correoAlterno}"></span></div>
                                                     <div class="col-lg-9 col-md-8" style="display: none" id="idTelefonoAlternoFrm">
                                                         <div class="form-floating">
-                                                            <input type="text" class="form-control"  id="correoAlternoPerfil" name="correoAlternoPerfil"  placeholder="Correo Alterno" th:value="${perfil?.correoAlterno}">
+                                                            <input type="text" class="form-control" id="correoAlternoPerfil" name="correoAlternoPerfil" placeholder="Correo Alterno" th:value="${perfil?.correoAlterno}">
                                                             <label for="correoAlternoPerfil"><span class="text-danger fw-bold">*</span> Correo Personal</label>
                                                         </div>
                                                     </div>
@@ -350,123 +416,351 @@
 
                                                 <div class="row">
                                                     <div class="col-lg-3 col-md-4 label">Celular :</div>
-                                                    <div class="col-lg-9 col-md-8" id="idCelularTxt"><span id="celularPf" th:text="${perfil?.celular}"></span> </div>
+                                                    <div class="col-lg-9 col-md-8" id="idCelularTxt"><span id="celularPf" th:text="${perfil?.celular}"></span></div>
                                                     <div class="col-lg-9 col-md-8" style="display: none" id="idCelularFrm">
                                                         <div class="form-floating">
-                                                            <input type="number" class="form-control"  id="celularPerfil" name="celularPerfil"  placeholder="Celular" th:value="${perfil?.celular}">
+                                                            <input type="number" class="form-control" id="celularPerfil" name="celularPerfil" placeholder="Celular" th:value="${perfil?.celular}">
                                                             <label for="celularPerfil"><span class="text-danger fw-bold">*</span> Celular</label>
                                                         </div>
                                                     </div>
                                                 </div>
                                             </div>
+
+                                            <div class="tab-pane fade" id="nav-mis-fotos" role="tabpanel" aria-labelledby="nav-mis-fotos-tab" tabindex="0">
+                                                <div class="d-flex justify-content-end mb-2">
+                                                    <label class="d-flex align-items-center mb-0">
+                                                        <span class="me-2 small fw-semibold">Buscar:</span>
+                                                        <input type="text" id="buscarFoto" class="form-control form-control-sm" style="width: 220px;">
+                                                    </label>
+                                                </div>
+
+                                                <div class="table-responsive">
+                                                    <table class="table align-middle mb-0" id="tablaMisFotos">
+                                                        <colgroup>
+                                                            <col style="width: 104px;">
+                                                            <col style="width: auto;">
+                                                            <col style="width: 112px;">
+                                                            <col style="width: 108px;">
+                                                        </colgroup>
+                                                        <thead>
+                                                        <tr>
+                                                            <th class="text-center">Vista previa</th>
+                                                            <th>Nombre</th>
+                                                            <th class="text-center">Dimensiones</th>
+                                                            <th class="text-center">Acciones</th>
+                                                        </tr>
+                                                        <tr class="table-group-banner">
+                                                            <td colspan="4" th:text="${perfil?.nombreInstitucion} ?: 'Secretaría de Administración y Finanzas'"></td>
+                                                        </tr>
+                                                        </thead>
+                                                        <tbody id="tbodyMisFotos"></tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
                                         </div>
 
                                         <div class="text-center" id="idAccionPerfil" style="display: none">
-                                            <button type="button"  id="idCancelarPerfil" class="btn btn-danger btn-lg" onclick="cancelarPerfil()"><i class="fa-solid fa-ban"></i> Cancelar</button>
-                                            <button type="button"   id="idGuardarPerfil" class="btn btn-primary btn-lg" onclick="actualizarPerfil()"><i class="fa-regular fa-floppy-disk"></i> Guardar</button>
+                                            <button type="button" id="idCancelarPerfil" class="btn btn-danger btn-lg" onclick="cancelarPerfil()"><i class="fa-solid fa-ban"></i> Cancelar</button>
+                                            <button type="button" id="idGuardarPerfil" class="btn btn-primary btn-lg" onclick="actualizarPerfil()"><i class="fa-regular fa-floppy-disk"></i> Guardar</button>
                                             <div class="float-end"><span class="text-danger fw-bold">*</span> <span class="fw-bold">Campos requeridos</span></div>
-                                        </div>
-                                        </form>
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-                    </div>
-                    <div class="modal-footer my-0">
-                        <button type="button" class="btn btn-primary btn-sm" id="idEditarPerfil" onclick="editarPerfil()"><i class="bi bi-pencil"></i> Editar</button>
-                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal"><i class="bi bi-x-circle"></i> Cerrar</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div th:fragment="userPasswordModal" class="modal fade" id="idModalCambiarPassword" aria-labelledby="idModalCambiarPasswordLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1">
-            <div class="modal-dialog modal-md modal-dialog-scrollable">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 id="idModalCambiarPasswordLabel" class="modal-title"><span class="fw-bold">Actualizar Contraseña</span></h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
-                        </button>
-                    </div>
-                    <div class="modal-body">
-                        <section class="section profile">
-                            <div class="card">
-                                <div class="card-body pt-3">
-                                    <form id="idFormPassword" method="post">
-                                        <input type="hidden" id="verPassword10" value="0">
-                                        <input type="hidden" id="verPassword11" value="0">
-                                        <input type="hidden" id="verPassword12" value="0">
-                                        <div class="input-group mb-3">
-                                            <span class="input-group-text"><i class="fa-solid fa-lock textColorRedTab"></i></span>
-                                            <div class="form-floating">
-                                                <input type="password" class="form-control textColorRedTab" id="contraseniaActual" name="contraseniaActual" autocomplete="on" placeholder="Password">
-                                                <label for="contraseniaActual">Contraseña Actual</label>
-                                            </div>
-                                            <button type="button" id="id-btn-eye10" class="btn btn-dark btn-lg"><i class="fa-solid fa-eye-slash" id="id-fa-eye10"></i></button>
-                                        </div>
-                                        <div class="input-group mb-3">
-                                            <span class="input-group-text"><i class="fa-solid fa-lock textColorRedTab"></i></span>
-                                            <div class="form-floating">
-                                                <input type="password" class="form-control textColorRedTab" id="contraseniaNueva" name="contraseniaNueva" autocomplete="on" placeholder="Password">
-                                                <label for="contraseniaNueva">Nueva Contraseña</label>
-                                            </div>
-                                            <button type="button" id="id-btn-eye11" class="btn btn-dark btn-lg"><i class="fa-solid fa-eye-slash" id="id-fa-eye11"></i></button>
-                                        </div>
-                                        <div class="input-group mb-3">
-                                            <span class="input-group-text"><i class="fa-solid fa-lock textColorRedTab"></i></span>
-                                            <div class="form-floating">
-                                                <input type="password" class="form-control textColorRedTab" id="repetirContraseniaNueva" name="repetirContraseniaNueva" autocomplete="on" placeholder="Password">
-                                                <label for="repetirContraseniaNueva">Repita la Contraseña Nueva</label>
-                                            </div>
-                                            <button type="button" id="id-btn-eye12" class="btn btn-dark btn-lg"><i class="fa-solid fa-eye-slash" id="id-fa-eye12"></i></button>
-                                        </div>
-                                        <div class="text-center">
-                                            <button type="button"  class="btn btn-primary btn-lg" onclick="actualizarPassword()"><i class="fa-solid fa-key"></i> Actualizar</button>
                                         </div>
                                     </form>
                                 </div>
                             </div>
-                            <div class="alert alert-info" role="alert">
-                                Contraseña valida: Requiere minimo (una letra Mayúscula, una letra Minúscula, 1 Numero, 1 Carcater Especial), Longitud Mínima de 12 Caracteres.
-                            </div>
-                        </section>
-                    </div>
-                    <div class="modal-footer my-0">
-                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal"><i class="bi bi-x-circle"></i> Cerrar</button>
-                    </div>
+                        </div>
+                    </section>
+                </div>
+                <div class="modal-footer my-0">
+                    <button type="button" class="btn btn-primary btn-sm" id="idEditarPerfil" onclick="editarPerfil()"><i class="bi bi-pencil"></i> Editar</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal"><i class="bi bi-x-circle"></i> Cerrar</button>
                 </div>
             </div>
         </div>
+    </div>
 
-    </th:block>
+    <div th:fragment="userPasswordModal" class="modal fade" id="idModalCambiarPassword" aria-labelledby="idModalCambiarPasswordLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1">
+        <div class="modal-dialog modal-md modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 id="idModalCambiarPasswordLabel" class="modal-title"><span class="fw-bold">Actualizar Contraseña</span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <section class="section profile">
+                        <div class="card">
+                            <div class="card-body pt-3">
+                                <form id="idFormPassword" method="post">
+                                    <input type="hidden" id="verPassword10" value="0">
+                                    <input type="hidden" id="verPassword11" value="0">
+                                    <input type="hidden" id="verPassword12" value="0">
+                                    <div class="input-group mb-3">
+                                        <span class="input-group-text"><i class="fa-solid fa-lock textColorRedTab"></i></span>
+                                        <div class="form-floating">
+                                            <input type="password" class="form-control textColorRedTab" id="contraseniaActual" name="contraseniaActual" autocomplete="on" placeholder="Password">
+                                            <label for="contraseniaActual">Contraseña Actual</label>
+                                        </div>
+                                        <button type="button" id="id-btn-eye10" class="btn btn-dark btn-lg"><i class="fa-solid fa-eye-slash" id="id-fa-eye10"></i></button>
+                                    </div>
+                                    <div class="input-group mb-3">
+                                        <span class="input-group-text"><i class="fa-solid fa-lock textColorRedTab"></i></span>
+                                        <div class="form-floating">
+                                            <input type="password" class="form-control textColorRedTab" id="contraseniaNueva" name="contraseniaNueva" autocomplete="on" placeholder="Password">
+                                            <label for="contraseniaNueva">Nueva Contraseña</label>
+                                        </div>
+                                        <button type="button" id="id-btn-eye11" class="btn btn-dark btn-lg"><i class="fa-solid fa-eye-slash" id="id-fa-eye11"></i></button>
+                                    </div>
+                                    <div class="input-group mb-3">
+                                        <span class="input-group-text"><i class="fa-solid fa-lock textColorRedTab"></i></span>
+                                        <div class="form-floating">
+                                            <input type="password" class="form-control textColorRedTab" id="repetirContraseniaNueva" name="repetirContraseniaNueva" autocomplete="on" placeholder="Password">
+                                            <label for="repetirContraseniaNueva">Repita la Contraseña Nueva</label>
+                                        </div>
+                                        <button type="button" id="id-btn-eye12" class="btn btn-dark btn-lg"><i class="fa-solid fa-eye-slash" id="id-fa-eye12"></i></button>
+                                    </div>
+                                    <div class="text-center">
+                                        <button type="button" class="btn btn-primary btn-lg" onclick="actualizarPassword()"><i class="fa-solid fa-key"></i> Actualizar</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                        <div class="alert alert-info" role="alert">
+                            Contraseña valida: Requiere minimo (una letra Mayúscula, una letra Minúscula, 1 Numero, 1 Carcater Especial), Longitud Mínima de 12 Caracteres.
+                        </div>
+                    </section>
+                </div>
+                <div class="modal-footer my-0">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal"><i class="bi bi-x-circle"></i> Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</th:block>
 
-    <th:block th:fragment="script">
+<th:block th:fragment="script">
+    <script type="text/javascript" th:src="@{/include/js/jquery-3.7.1.slim.min.js}"></script>
+    <script type="text/javascript" th:src="@{/include/bootstrap-5.3.1-dist/js/bootstrap.bundle.min.js}"></script>
+    <script type="text/javascript" th:src="@{/include/datatables/datatables.js}"></script>
+    <script type="text/javascript" th:src="@{/include/datatables/sum.js}"></script>
+    <script type="text/javascript" th:src="@{/include/datatables/Responsive-2.5.0/js/responsive.bootstrap5.min.js}"></script>
+    <script type="text/javascript" th:src="@{/include/js/jquery.serializeToJSON.js}"></script>
+    <script type="text/javascript" th:src="@{/include/jquery-validation-1.19.5/dist/jquery.validate.min.js}"></script>
+    <script type="text/javascript" th:src="@{/include/jquery-validation-1.19.5/dist/additional-methods.min.js}"></script>
+    <script type="text/javascript" th:src="@{/assets/vendor/tinymce/tinymce.min.js}"></script>
+    <script type="text/javascript" th:src="@{/include/sweetalert2/sweetalert2.all.min.js}"></script>
+    <script type="text/javascript" th:src="@{/include/select2-bootstrap-5-theme-1.3.0/dist/select2.full.min.js}"></script>
+    <script type="text/javascript" th:src="@{/assets/js/main.js}"></script>
+    <script type="text/javascript" th:src="@{/js/fillSelect.js}"></script>
+    <script type="text/javascript" th:src="@{/js/utils.js}"></script>
+    <script type="application/javascript">
+        llamarEye();
+    </script>
+    <script type="application/javascript">
+        function obtenerIdUsuarioPerfil() {
+            const form = document.getElementById('profilePhotoUpload');
+            return form ? form.getAttribute('data-user-id') : null;
+        }
 
-        <script type="text/javascript" th:src="@{/include/js/jquery-3.7.1.slim.min.js}"></script>
-        <script type="text/javascript" th:src="@{/include/bootstrap-5.3.1-dist/js/bootstrap.bundle.min.js}"></script>
-<!--        <script type="text/javascript" th:src="@{/include/bootstrap-5.3.1-dist/js/popper.min.js}"></script>-->
-  <!--      <script type="text/javascript" th:src="@{/assets/vendor/apexcharts/apexcharts.min.js}"></script>-->
-<!--        <script type="text/javascript" th:src="@{/assets/vendor/bootstrap/js/bootstrap.bundle.min.js}"></script>-->
-<!--        <script type="text/javascript" th:src="@{/assets/vendor/chart.js/chart.umd.js}"></script>
-        <script type="text/javascript" th:src="@{/assets/vendor/echarts/echarts.min.js}"></script>
-        <script type="text/javascript" th:src="@{/assets/vendor/quill/quill.min.js}"></script>-->
-<!--        <script type="text/javascript" th:src="@{/assets/vendor/simple-datatables/simple-datatables.js}"></script>-->
-       <script type="text/javascript" th:src="@{/include/datatables/datatables.js}"></script>
-       <script type="text/javascript" th:src="@{/include/datatables/sum.js}"></script>
-       <script type="text/javascript" th:src="@{/include/datatables/Responsive-2.5.0/js/responsive.bootstrap5.min.js}"></script>
-        <script type="text/javascript" th:src="@{/include/js/jquery.serializeToJSON.js}"></script>
-        <script type="text/javascript" th:src="@{/include/jquery-validation-1.19.5/dist/jquery.validate.min.js}"></script>
-        <script type="text/javascript" th:src="@{/include/jquery-validation-1.19.5/dist/additional-methods.min.js}"></script>
-        <script type="text/javascript" th:src="@{/assets/vendor/tinymce/tinymce.min.js}"></script>
-        <!--  <script type="text/javascript" th:src="@{/assets/vendor/php-email-form/validate.js}"></script>-->
-        <script type="text/javascript" th:src="@{/include/sweetalert2/sweetalert2.all.min.js}"></script>
-        <script type="text/javascript" th:src="@{/include/select2-bootstrap-5-theme-1.3.0/dist/select2.full.min.js}"></script>
-        <script type="text/javascript" th:src="@{/assets/js/main.js}"></script>
-        <script type="text/javascript" th:src="@{/js/fillSelect.js}"></script>
-        <script type="text/javascript" th:src="@{/js/utils.js}"></script>
-        <script type="application/javascript">
-            llamarEye();
-        </script>
-    </th:block>
+        function obtenerContextoSigtic() {
+            const ctx = document.getElementById('contextSigtic');
+            if (ctx && ctx.value && ctx.value.trim() !== '') {
+                return ctx.value.trim().replace(/\/$/, '');
+            }
+            const match = window.location.pathname.match(/^\/[^/]+/);
+            return match ? match[0] : '';
+        }
+
+        function obtenerCsrfHeaders() {
+            const tokenInput = document.getElementById('csrfTokenInput');
+            const headers = {};
+            if (tokenInput && tokenInput.value) {
+                headers['X-CSRF-TOKEN'] = tokenInput.value;
+            }
+            return headers;
+        }
+
+        function setFotoStatus(mensaje, esError) {
+            const status = document.getElementById('profilePhotoStatus');
+            if (!status) return;
+            status.textContent = mensaje || '';
+            status.className = esError ? 'small mt-2 mb-0 text-danger fw-semibold' : 'small mt-2 mb-0 text-success fw-semibold';
+        }
+
+        async function parsearRespuesta(resp) {
+            const texto = await resp.text();
+            let data = null;
+            try { data = texto ? JSON.parse(texto) : null; } catch (_) {}
+            if (!resp.ok) {
+                const msg = (data && (data.message || data.error)) || `Error HTTP ${resp.status}`;
+                throw new Error(msg);
+            }
+            return data;
+        }
+
+        function cargarMisFotos() {
+            const idUsuario = obtenerIdUsuarioPerfil();
+            if (!idUsuario) return;
+
+            fetch(`${obtenerContextoSigtic()}/api/directorio/fotos/usuario/${idUsuario}`, {
+                credentials: 'same-origin'
+            })
+                .then(parsearRespuesta)
+                .then(fotos => renderizarTablaFotos(fotos))
+                .catch(err => {
+                    console.error('Error al cargar fotos:', err);
+                    const tbody = document.getElementById('tbodyMisFotos');
+                    if (tbody) {
+                        tbody.innerHTML = `<tr><td colspan="4" class="text-center text-danger py-3">No se pudieron cargar las fotos (${err.message}).</td></tr>`;
+                    }
+                });
+        }
+
+        function renderizarTablaFotos(fotos) {
+            const tbody = document.getElementById('tbodyMisFotos');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            if (!Array.isArray(fotos) || fotos.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">Aún no hay fotos registradas.</td></tr>';
+                return;
+            }
+
+            const ctx = obtenerContextoSigtic();
+            fotos.forEach(foto => {
+                const badge = foto.activa ? ' <span class="badge bg-success ms-1">Asignada</span>' : '';
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="text-center">
+                        <img src="${ctx}${foto.url}?t=${Date.now()}" alt="${foto.nombreFoto}" class="foto-thumb">
+                    </td>
+                    <td title="${foto.nombreFoto} (${foto.nombreInterno || ''})">
+                        <span>${foto.nombreFoto}</span>${badge}
+                        ${foto.nombreInterno ? `<span class="foto-subnombre">${foto.nombreInterno}</span>` : ''}
+                    </td>
+                    <td class="text-center">${foto.dimensiones || '800x600'}</td>
+                    <td class="text-center">
+                        <div class="btn-group btn-accion-group" role="group">
+                            <button type="button" class="btn btn-success btn-sm" title="Asignar foto de perfil" onclick="asignarFotoPerfil(${foto.idUsuarioFoto})">
+                                <i class="fa-solid fa-image"></i>
+                            </button>
+                            <button type="button" class="btn btn-danger btn-sm" title="Eliminar foto" onclick="eliminarFoto(${foto.idUsuarioFoto})">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function asignarFotoPerfil(idFoto) {
+            const idUsuario = obtenerIdUsuarioPerfil();
+            if (!idUsuario) return;
+
+            fetch(`${obtenerContextoSigtic()}/api/directorio/fotos/usuario/${idUsuario}/asignar/${idFoto}`, {
+                method: 'POST',
+                headers: obtenerCsrfHeaders(),
+                credentials: 'same-origin'
+            })
+                .then(parsearRespuesta)
+                .then(data => {
+                    const avatar = document.getElementById('profilePhotoPreview');
+                    if (avatar && data && data.url) {
+                        avatar.src = `${obtenerContextoSigtic()}${data.url}?t=${Date.now()}`;
+                    }
+                    setFotoStatus(data?.mensaje || 'Foto asignada al perfil.', false);
+                    cargarMisFotos();
+                })
+                .catch(err => {
+                    console.error('Error al asignar foto:', err);
+                    setFotoStatus(err.message, true);
+                });
+        }
+
+        function eliminarFoto(idFoto) {
+            const idUsuario = obtenerIdUsuarioPerfil();
+            if (!idUsuario) return;
+            if (!confirm('¿Deseas eliminar esta foto?')) return;
+
+            fetch(`${obtenerContextoSigtic()}/api/directorio/fotos/usuario/${idUsuario}/${idFoto}`, {
+                method: 'DELETE',
+                headers: obtenerCsrfHeaders(),
+                credentials: 'same-origin'
+            })
+                .then(parsearRespuesta)
+                .then(data => {
+                    setFotoStatus(data?.mensaje || 'Foto eliminada.', false);
+                    cargarMisFotos();
+                })
+                .catch(err => {
+                    console.error('Error al eliminar foto:', err);
+                    setFotoStatus(err.message, true);
+                });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const tabMisFotos = document.getElementById('nav-mis-fotos-tab');
+            if (tabMisFotos) {
+                tabMisFotos.addEventListener('shown.bs.tab', cargarMisFotos);
+            }
+
+            const formSubir = document.getElementById('profilePhotoUpload');
+            if (formSubir) {
+                formSubir.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+
+                    const idUsuario = obtenerIdUsuarioPerfil();
+                    const inputFile = document.getElementById('profilePhotoFile');
+                    const btnSubmit = document.getElementById('profilePhotoSubmit');
+                    if (!idUsuario || !inputFile || !inputFile.files || inputFile.files.length === 0) {
+                        setFotoStatus('Selecciona una imagen JPG o PNG.', true);
+                        return;
+                    }
+
+                    const formData = new FormData();
+                    formData.append('archivo', inputFile.files[0]);
+
+                    if (btnSubmit) btnSubmit.disabled = true;
+                    setFotoStatus('Subiendo y ajustando a 800 × 600 px...', false);
+
+                    fetch(`${obtenerContextoSigtic()}/api/directorio/fotos/usuario/${idUsuario}`, {
+                        method: 'POST',
+                        headers: obtenerCsrfHeaders(),
+                        body: formData,
+                        credentials: 'same-origin'
+                    })
+                        .then(parsearRespuesta)
+                        .then(data => {
+                            const avatar = document.getElementById('profilePhotoPreview');
+                            const urlFoto = (data && data.url) ? data.url : `/api/directorio/fotos/${idUsuario}`;
+                            if (avatar) {
+                                avatar.src = `${obtenerContextoSigtic()}${urlFoto}?t=${Date.now()}`;
+                            }
+                            inputFile.value = '';
+                            setFotoStatus('Foto guardada y actualizada correctamente.', false);
+                            cargarMisFotos();
+                        })
+                        .catch(err => {
+                            console.error('Error al subir foto:', err);
+                            setFotoStatus(err.message, true);
+                        })
+                        .finally(() => {
+                            if (btnSubmit) btnSubmit.disabled = false;
+                        });
+                });
+            }
+
+            const buscarFoto = document.getElementById('buscarFoto');
+            if (buscarFoto) {
+                buscarFoto.addEventListener('keyup', function () {
+                    const q = this.value.toLowerCase();
+                    document.querySelectorAll('#tbodyMisFotos tr').forEach(row => {
+                        row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+                    });
+                });
+            }
+        });
+    </script>
+</th:block>
 </body>
 </html>

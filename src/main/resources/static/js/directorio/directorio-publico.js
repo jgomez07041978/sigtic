@@ -87,13 +87,6 @@
             .toLocaleUpperCase("es-MX");
     }
 
-    function puedeCargarFoto(contact) {
-        var currentId = document.getElementById("directoryCurrentUserId");
-        var admin = document.getElementById("directoryPhotoAdmin");
-        return !!contact.idUsuario && ((currentId && String(currentId.value) === String(contact.idUsuario))
-            || (admin && admin.value === "true"));
-    }
-
     function contactDetail(doc, contact) {
         function text(value) { return String(value || "").trim(); }
         var container = doc.createElement("div");
@@ -130,76 +123,6 @@
         profile.appendChild(identity);
         container.appendChild(profile);
 
-        if (puedeCargarFoto(contact)) {
-            var upload = doc.createElement("form");
-            upload.className = "directory-photo-upload";
-            var label = doc.createElement("label");
-            label.className = "form-label small fw-semibold";
-            label.textContent = "Foto del directorio";
-            var file = doc.createElement("input");
-            file.className = "form-control form-control-sm";
-            file.type = "file";
-            file.name = "foto";
-            file.accept = "image/jpeg,image/png";
-            file.required = true;
-            label.htmlFor = "directoryPhotoFile";
-            file.id = "directoryPhotoFile";
-            var submit = doc.createElement("button");
-            submit.type = "submit";
-            submit.className = "btn btn-primary btn-sm mt-2";
-            submit.textContent = "Subir foto";
-            var status = doc.createElement("p");
-            status.className = "directory-photo-status small mt-2 mb-0";
-            status.setAttribute("role", "status");
-            upload.appendChild(label);
-            upload.appendChild(file);
-            upload.appendChild(submit);
-            upload.appendChild(status);
-            upload.addEventListener("submit", function (event) {
-                event.preventDefault();
-                if (!file.files || !file.files.length) return;
-                submit.disabled = true;
-                status.textContent = "Subiendo y ajustando la imagen…";
-                var formData = new FormData();
-                formData.append("foto", file.files[0]);
-                var csrf = doc.querySelector("input[name='_csrf']");
-                var headers = {};
-                if (csrf) headers["X-CSRF-TOKEN"] = csrf.value;
-                fetch(context + "/api/directorio/fotos/" + contact.idUsuario, {
-                    method: "POST", body: formData, headers: headers, credentials: "same-origin"
-                }).then(function (response) {
-                    var contentType = response.headers.get("content-type") || "";
-                    var body = contentType.indexOf("application/json") >= 0
-                        ? response.json().catch(function () { return {}; })
-                        : response.text().then(function (text) { return { message: text }; });
-                    return body.then(function (data) {
-                        if (!response.ok) {
-                            var reason = data.message || data.error || data.detail || "";
-                            reason = String(reason).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-                            if (reason.length > 240) reason = reason.substring(0, 240);
-                            throw new Error(reason || ("No se pudo guardar la foto (HTTP " + response.status + ")."));
-                        }
-                        return data;
-                    });
-                }).then(function (data) {
-                    contact.fotoUrl = data.url;
-                    var currentAvatar = fieldsAvatar(upload);
-                    if (currentAvatar) {
-                        var image = doc.createElement("img");
-                        image.src = context + data.url;
-                        image.alt = "";
-                        image.onerror = function () { image.remove(); };
-                        currentAvatar.appendChild(image);
-                    }
-                    status.textContent = "Foto guardada correctamente.";
-                    file.value = "";
-                }).catch(function (failure) {
-                    status.textContent = failure.message;
-                }).then(function () { submit.disabled = false; });
-            });
-            container.appendChild(upload);
-        }
-
         var fields = doc.createElement("dl");
         fields.className = "directory-contact-grid";
         [
@@ -234,11 +157,6 @@
         });
         container.appendChild(fields);
         return container;
-    }
-
-    function fieldsAvatar(upload) {
-        var profile = upload.parentNode.querySelector(".directory-contact-profile");
-        return profile ? profile.querySelector(".directory-contact-avatar") : null;
     }
 
     function contactRow(doc, contact, number, detail) {
@@ -336,8 +254,15 @@
     }
     if (typeof document === "undefined") return;
 
+    function resolveContext() {
+        var el = document.getElementById("contextSigtic");
+        if (el && el.value && el.value.trim() !== "") return el.value.trim().replace(/\/$/, "");
+        var match = window.location.pathname.match(/^\/[^/]+/);
+        return match ? match[0] : "";
+    }
+
     var form = document.getElementById("directoryFilters");
-    var context = document.getElementById("contextSigtic").value;
+    var context = resolveContext();
     var rows = document.getElementById("directoryRows");
     var error = document.getElementById("directoryError");
     var pagination = document.getElementById("directoryPagination");
@@ -377,9 +302,9 @@
             config.button.title = config.downloading ? "Descargando…"
                 : config.button.disabled && config.requiresSelectedUnit
                     ? "Selecciona un ente público y una unidad administrativa para descargar sus usuarios."
-                : config.button.disabled ? "Selecciona un ente público"
-                    + (config.requiresUnits ? " con unidades" : "") + " para descargar."
-                : config.title;
+                    : config.button.disabled ? "Selecciona un ente público"
+                        + (config.requiresUnits ? " con unidades" : "") + " para descargar."
+                        : config.title;
         });
     }
 
@@ -491,7 +416,7 @@
         select.disabled = !ente || !available.length;
         var message = !ente ? "Selecciona primero un ente público."
             : !available.length ? "Este ente público no tiene unidades administrativas."
-            : "Selecciona una unidad administrativa de este ente público.";
+                : "Selecciona una unidad administrativa de este ente público.";
         select.title = message;
         document.getElementById("directoryUnitHint").textContent = message;
         var button = document.getElementById("directoryUnitOpen");

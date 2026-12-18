@@ -1,13 +1,14 @@
 package mx.gob.tabasco.cmaig.sigtic.sac.service;
 
+import mx.gob.tabasco.cmaig.sigtic.Utileria.Utileria;
 import mx.gob.tabasco.cmaig.sigtic.sac.model.CatUsuario;
 import mx.gob.tabasco.cmaig.sigtic.sac.model.CatUsuarioFoto;
 import mx.gob.tabasco.cmaig.sigtic.sac.repository.CatUsuarioFotoRepository;
 import mx.gob.tabasco.cmaig.sigtic.sac.repository.CatUsuarioRepository;
 import mx.gob.tabasco.cmaig.sigtic.sas.security.UserDetailsSesion;
-import org.springframework.http.HttpStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -19,18 +20,24 @@ import org.springframework.web.server.ResponseStatusException;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
-import java.awt.*;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.sql.Timestamp;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -46,7 +53,7 @@ public class UsuarioFotoService {
     private final Path carpetaFotos;
 
     public UsuarioFotoService(CatUsuarioFotoRepository fotoRepository,
-            CatUsuarioRepository usuarioRepository) {
+                              CatUsuarioRepository usuarioRepository) {
         this.fotoRepository = fotoRepository;
         this.usuarioRepository = usuarioRepository;
         this.carpetaFotos = Paths.get(System.getProperty("user.dir"), "archivos_sigtic", "usuarios", "fotos")
@@ -58,60 +65,133 @@ public class UsuarioFotoService {
         validarPermiso(idUsuario);
         BufferedImage imagen = leerImagen(archivo);
         String nombreOriginal = limpiarNombre(archivo.getOriginalFilename());
-        String nombreInterno = UUID.randomUUID().toString().replace("-", "") + ".jpg";
+        String extension = Utileria.getFileExtension(nombreOriginal);
+        String formato = "png".equalsIgnoreCase(extension) ? "png" : "jpg";
+        String nombreInterno = UUID.randomUUID().toString().replace("-", "") + "." + formato;
+
         Path archivoDestino = carpetaFotos.resolve(nombreInterno).normalize();
         if (!archivoDestino.startsWith(carpetaFotos)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nombre de archivo no válido.");
         }
 
-        BufferedImage imagenAjustada = ajustarA800x600(imagen);
+        Path tempFile = null;
         try {
             Files.createDirectories(carpetaFotos);
-            if (!ImageIO.write(imagenAjustada, "jpg", archivoDestino.toFile())) {
-                throw new IOException("No hay un codificador JPEG disponible.");
+            tempFile = Files.createTempFile("upload_", "_" + nombreInterno);
+            ImageIO.write(imagen, formato, tempFile.toFile());
+
+            boolean ok = Utileria.reducirImagen(
+                    tempFile.toFile(),
+                    carpetaFotos.toString(),
+                    nombreInterno,
+                    FOTO_ANCHO,
+                    FOTO_ALTO,
+                    formato
+            );
+            if (!ok) {
+                throw new ResponseStatusException(
+                        HttpStatus.INTERNAL_SERVER_ERROR,
+                        "No se pudo redimensionar la imagen a 800x600."
+                );
             }
-        } catch (IOException | SecurityException e) {
-            borrarSilenciosamente(archivoDestino);
-            LOGGER.error("No fue posible escribir la foto de usuario en {}", archivoDestino, e);
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
-                    "No se pudo escribir en la carpeta " + carpetaFotos + ". Verifica que exista y que Windows permita escribir ahí.", e);
+        } catch (IOException e) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Error al guardar la foto.", e);
+        } finally {
+            borrarSilenciosamente(tempFile);
+        }
+        return nombreOriginal;
+    }
+
+    @Transactional(value = "catalogosTransactionManager", readOnly = true)
+    public List<HashMap<String, Object>> listarFotos(Long idUsuario) {
+        validarPermiso(idUsuario);
+        List<CatUsuarioFoto> fotos = fotoRepository
+                .findAllByCatUsuario_IdUsuarioAndCveEstatusOrderByIdUsuarioFotoDesc(idUsuario, "VIG");
+
+        Long idFotoActiva = null;
+        for (CatUsuarioFoto f : fotos) {
+            if (f.getFechaUltimoCambio() != null) {
+                idFotoActiva = f.getIdUsuarioFoto();
+                break;
+            }
         }
 
-        try {
-            CatUsuario usuario = usuarioRepository.findById(idUsuario)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontró el usuario."));
-            Timestamp ahora = new Timestamp(System.currentTimeMillis());
-            Optional<CatUsuarioFoto> fotoActual = fotoRepository
-                    .findFirstByCatUsuario_IdUsuarioAndCveEstatusOrderByFechaUltimoCambioDesc(idUsuario, "VIG");
-            if (fotoActual.isPresent()) {
-                CatUsuarioFoto anterior = fotoActual.get();
-                anterior.setCveEstatus("NOV");
-                anterior.setFechaUltimoCambio(ahora);
-                anterior.setCveUsuarioMtto(usuarioSesion().getUsername());
-                fotoRepository.save(anterior);
-            }
+        List<HashMap<String, Object>> resultado = new ArrayList<>();
+        for (CatUsuarioFoto f : fotos) {
+            HashMap<String, Object> item = new HashMap<>();
+            item.put("idUsuarioFoto", f.getIdUsuarioFoto());
+            item.put("nombreFoto", f.getNombreFoto());
+            item.put("nombreInterno", f.getNombreInterno());
+            item.put("dimensiones", f.getAncho() + "x" + f.getAlto());
+            item.put("url", "/api/directorio/fotos/ver/" + f.getIdUsuarioFoto());
+            item.put("activa", Objects.equals(f.getIdUsuarioFoto(), idFotoActiva));
+            resultado.add(item);
+        }
+        return resultado;
+    }
 
-            CatUsuarioFoto foto = new CatUsuarioFoto();
-            foto.setCatUsuario(usuario);
-            foto.setNombreFoto(nombreOriginal);
-            foto.setNombreInterno(nombreInterno);
-            foto.setRutaFoto(archivoDestino.toString());
-            foto.setAncho(FOTO_ANCHO);
-            foto.setAlto(FOTO_ALTO);
-            foto.setCveEstatus("VIG");
-            foto.setCveUsuarioMtto(usuarioSesion().getUsername());
-            foto.setFechaRegistro(ahora);
-            foto.setFechaUltimoCambio(ahora);
-            fotoRepository.save(foto);
-            return "/api/directorio/fotos/" + idUsuario;
-        } catch (ResponseStatusException e) {
-            borrarSilenciosamente(archivoDestino);
-            throw e;
-        } catch (RuntimeException e) {
-            LOGGER.error("La imagen fue escrita, pero no se pudo registrar en CAT_USUARIO_FOTO para ID_USUARIO={}", idUsuario, e);
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
-                    "No se pudo insertar en CAT_USUARIO_FOTO. Diagnóstico: " + diagnosticoOracle(e)
-                            + ". Revisa la consola de IntelliJ para ver el detalle.", e);
+    @Transactional(value = "catalogosTransactionManager")
+    public Map<String, Object> asignarFotoPerfil(Long idUsuario, Long idUsuarioFoto) {
+        validarPermiso(idUsuario);
+        CatUsuarioFoto foto = fotoRepository.findById(idUsuarioFoto)
+                .filter(f -> f.getCatUsuario() != null && idUsuario.equals(f.getCatUsuario().getIdUsuario()))
+                .filter(f -> "VIG".equals(f.getCveEstatus()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontró la foto seleccionada."));
+
+        foto.setFechaUltimoCambio(new Timestamp(System.currentTimeMillis()));
+        foto.setCveUsuarioMtto(usuarioSesion().getUsername());
+        fotoRepository.save(foto);
+
+        Map<String, Object> resp = new HashMap<>();
+        resp.put("mensaje", "Foto asignada al perfil correctamente.");
+        resp.put("idUsuarioFoto", foto.getIdUsuarioFoto());
+        resp.put("url", "/api/directorio/fotos/" + idUsuario);
+        return resp;
+    }
+
+    @Transactional(value = "catalogosTransactionManager")
+    public Map<String, Object> eliminarFoto(Long idUsuario, Long idUsuarioFoto) {
+        validarPermiso(idUsuario);
+        CatUsuarioFoto foto = fotoRepository.findById(idUsuarioFoto)
+                .filter(f -> f.getCatUsuario() != null && idUsuario.equals(f.getCatUsuario().getIdUsuario()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontró la foto a eliminar."));
+
+        foto.setCveEstatus("HIS");
+        foto.setFechaUltimoCambio(new Timestamp(System.currentTimeMillis()));
+        foto.setCveUsuarioMtto(usuarioSesion().getUsername());
+        fotoRepository.save(foto);
+
+        Map<String, Object> resp = new HashMap<>();
+        resp.put("mensaje", "Foto eliminada correctamente.");
+        resp.put("idUsuarioFoto", idUsuarioFoto);
+        return resp;
+    }
+
+    @Transactional(value = "catalogosTransactionManager", readOnly = true)
+    public byte[] obtener(Long idUsuario) {
+        CatUsuarioFoto foto = fotoRepository
+                .findFirstByCatUsuario_IdUsuarioAndCveEstatusOrderByFechaUltimoCambioDesc(idUsuario, "VIG")
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Este usuario aún no tiene foto."));
+        return leerArchivoSeguro(foto);
+    }
+
+    @Transactional(value = "catalogosTransactionManager", readOnly = true)
+    public byte[] obtenerPorId(Long idUsuarioFoto) {
+        CatUsuarioFoto foto = fotoRepository.findById(idUsuarioFoto)
+                .filter(f -> "VIG".equals(f.getCveEstatus()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontró la foto."));
+        return leerArchivoSeguro(foto);
+    }
+
+    private byte[] leerArchivoSeguro(CatUsuarioFoto foto) {
+        Path archivo = Paths.get(foto.getRutaFoto()).toAbsolutePath().normalize();
+        if (!archivo.startsWith(carpetaFotos)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontró la foto.");
+        }
+        try {
+            return Files.readAllBytes(archivo);
+        } catch (IOException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontró el archivo de la foto.");
         }
     }
 
@@ -130,22 +210,6 @@ public class UsuarioFotoService {
         return error.getClass().getSimpleName();
     }
 
-    @Transactional(value = "catalogosTransactionManager", readOnly = true)
-    public byte[] obtener(Long idUsuario) {
-        CatUsuarioFoto foto = fotoRepository
-                .findFirstByCatUsuario_IdUsuarioAndCveEstatusOrderByFechaUltimoCambioDesc(idUsuario, "VIG")
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Este usuario aún no tiene foto."));
-        Path archivo = Paths.get(foto.getRutaFoto()).toAbsolutePath().normalize();
-        if (!archivo.startsWith(carpetaFotos)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontró la foto.");
-        }
-        try {
-            return Files.readAllBytes(archivo);
-        } catch (IOException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontró el archivo de la foto.");
-        }
-    }
-
     private void validarPermiso(Long idUsuarioDestino) {
         UserDetailsSesion usuario = usuarioSesion();
         if (usuario.isAdministradorSigtic()) return;
@@ -159,14 +223,14 @@ public class UsuarioFotoService {
         }
         if (idUsuarioActual == null || !idUsuarioActual.equals(idUsuarioDestino)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Solo puedes cargar tu propia foto; una cuenta administradora puede cargar fotos de otros usuarios.");
+                    "Solo puedes gestionar tus propias fotos.");
         }
     }
 
     private UserDetailsSesion usuarioSesion() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !(authentication.getPrincipal() instanceof UserDetailsSesion)) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Inicia sesión para cargar una foto.");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Inicia sesión para continuar.");
         }
         return (UserDetailsSesion) authentication.getPrincipal();
     }
@@ -243,6 +307,7 @@ public class UsuarioFotoService {
     }
 
     private void borrarSilenciosamente(Path archivo) {
+        if (archivo == null) return;
         try { Files.deleteIfExists(archivo); } catch (IOException ignored) { }
     }
 }
