@@ -60,6 +60,6 @@ public class CuentaMaestraController {
 
         model.addAttribute("titlePage", "Catálogo de cuentas maestras");
 
-        return "catalogo_tic/CuentaMaestraCatalogo";    }
+        return "catalogo_tic/cuentaMaestraCatalogo";    }
     
 }
